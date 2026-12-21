@@ -10,9 +10,12 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { displayAmount, INR_PER_USD } from '@/lib/financial-engine/personal-finance';
+import { EXPENSE_CATEGORIES } from '@/lib/transaction-categories';
 import { updateSettings } from '@/actions/settings';
 
 export interface SettingsValues {
+  budgets: Record<string, number>;
   name: string;
   email: string;
   occupation: string;
@@ -37,6 +40,8 @@ const CURRENCIES = { INR: '₹ Indian Rupee (INR)', USD: '$ US Dollar (USD)' } a
 
 export function SettingsForm({ initial }: { initial: SettingsValues }) {
   const router = useRouter();
+  const symbol = initial.currency === 'USD' ? '$' : '₹';
+  const displayIncome = (value: number) => displayAmount(value, initial.currency);
   const [studentMode, setStudentMode] = useState(initial.studentMode);
   const [error, setError] = useState('');
   const [pending, startTransition] = useTransition();
@@ -44,6 +49,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
+    formData.set('incomeCurrency', initial.currency);
     if (studentMode) formData.set('studentMode', 'on');
     else formData.delete('studentMode');
     setError('');
@@ -55,15 +61,13 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
         return;
       }
       toast.success('Settings saved');
-      // Currency is held in client state by CurrencyProvider, so a full reload picks up a change.
-      if (formData.get('currency') !== initial.currency) window.location.reload();
-      else router.refresh();
+      router.refresh();
     });
   };
 
   return (
     <form onSubmit={onSubmit} className="space-y-6 max-w-2xl">
-      {error && <div className="p-3 text-sm text-destructive bg-destructive/10 rounded-md">{error}</div>}
+      {error && <div role="alert" className="p-3 text-sm text-destructive bg-destructive/10 rounded-md">{error}</div>}
 
       <Card className="glass-card bg-card/70 backdrop-blur-md border-border/50">
         <CardHeader>
@@ -85,7 +89,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="age">Age</Label>
-            <Input id="age" name="age" type="number" min={13} max={120} defaultValue={initial.age ?? ''} />
+            <Input id="age" name="age" type="number" min={16} max={100} defaultValue={initial.age ?? ''} />
           </div>
         </CardContent>
       </Card>
@@ -97,17 +101,17 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="monthlyIncome">Monthly income</Label>
-            <Input id="monthlyIncome" name="monthlyIncome" type="number" min={0} step="1" defaultValue={initial.monthlyIncome} required />
+            <Label htmlFor="monthlyIncome">Monthly income ({symbol})</Label>
+            <Input id="monthlyIncome" name="monthlyIncome" type="number" min={0} step="0.01" defaultValue={displayIncome(initial.monthlyIncome)} required />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="additionalIncome">Additional monthly income</Label>
-            <Input id="additionalIncome" name="additionalIncome" type="number" min={0} step="1" defaultValue={initial.additionalIncome} />
+            <Label htmlFor="additionalIncome">Additional monthly income ({symbol})</Label>
+            <Input id="additionalIncome" name="additionalIncome" type="number" min={0} step="0.01" defaultValue={displayIncome(initial.additionalIncome)} />
           </div>
           <div className="space-y-2 sm:col-span-2">
-            <Label>Main income source</Label>
+            <Label htmlFor="incomeType">Main income source</Label>
             <Select name="incomeType" defaultValue={initial.incomeType} items={INCOME_TYPES}>
-              <SelectTrigger>
+              <SelectTrigger id="incomeType">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -124,13 +128,28 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
 
       <Card className="glass-card bg-card/70 backdrop-blur-md border-border/50">
         <CardHeader>
+          <CardTitle>Monthly budget ({symbol})</CardTitle>
+          <CardDescription>Enter a monthly limit for each category. Use zero to remove a limit. Recorded expenses stay unchanged.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          {EXPENSE_CATEGORIES.map((category, index) => (
+            <div className="space-y-2" key={category}>
+              <Label htmlFor={'budget-' + index}>{category}</Label>
+              <Input id={'budget-' + index} name={'budget.' + category} type="number" min={0} step="0.01"
+                required defaultValue={displayIncome(initial.budgets[category] ?? 0)} />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+      <Card className="glass-card bg-card/70 backdrop-blur-md border-border/50">
+        <CardHeader>
           <CardTitle>Preferences</CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="space-y-2">
-            <Label>Currency</Label>
+            <Label htmlFor="currency">Display currency</Label><p className="text-xs text-muted-foreground">Changes apply after saving. USD uses a fixed rate of ₹{INR_PER_USD} per dollar.</p>
             <Select name="currency" defaultValue={initial.currency} items={CURRENCIES}>
-              <SelectTrigger>
+              <SelectTrigger id="currency">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

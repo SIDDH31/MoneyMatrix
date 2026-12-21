@@ -71,13 +71,22 @@ export async function contributeToGoal(goalId: string, amount: number): Promise<
 
   try {
     await connectDB();
-    const goal = await FinancialGoal.findOne({ _id: goalId, userId });
-    if (!goal) return { error: 'Goal not found.' };
-
-    goal.currentAmount = Math.max(0, (goal.currentAmount ?? 0) + amount);
-    if (goal.currentAmount >= goal.targetAmount) goal.status = 'COMPLETED';
-    else if (goal.status === 'COMPLETED') goal.status = 'ACTIVE';
-    await goal.save();
+    // Compute both fields in one database write so concurrent deposits cannot overwrite each other.
+    const result = await FinancialGoal.updateOne(
+      { _id: goalId, userId },
+      [
+        { $set: { currentAmount: { $max: [0, { $round: [{ $add: [{ $ifNull: ['$currentAmount', 0] }, amount] }, 2] }] } } },
+        { $set: { status: { $switch: {
+          branches: [
+            { case: { $gte: ['$currentAmount', '$targetAmount'] }, then: 'COMPLETED' },
+            { case: { $eq: ['$status', 'COMPLETED'] }, then: 'ACTIVE' },
+          ],
+          default: '$status',
+        } } } },
+      ],
+      { updatePipeline: true },
+    );
+    if (!result.matchedCount) return { error: 'Goal not found.' };
 
     revalidateGoalPages();
     return { success: true };

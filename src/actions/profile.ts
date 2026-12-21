@@ -5,56 +5,27 @@ import { connectDB } from '@/lib/mongoose';
 import { Profile } from '@/lib/models';
 import { revalidatePath } from 'next/cache';
 
-export async function toggleStudentMode(enabled: boolean) {
+async function savePreference(fields: { studentMode: boolean } | { currency: string }) {
+  const userId = (await auth())?.user?.id;
+  if (!userId) return { error: 'Please sign in again.' };
+
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return { error: 'Unauthorized' };
-    }
-
     await connectDB();
-
-    await Profile.findOneAndUpdate(
-      { userId: session.user.id },
-      { studentMode: enabled },
-      { new: true }
-    );
-
+    const result = await Profile.updateOne({ userId }, { $set: fields }, { runValidators: true });
+    if (!result.matchedCount) return { error: 'Finish setting up your profile first.' };
     revalidatePath('/', 'layout');
-
     return { success: true };
-  } catch (error) {
-    console.error('Error toggling student mode:', error);
-    return { error: 'Failed to update settings.' };
+  } catch {
+    return { error: 'Could not save your preferences. Please try again.' };
   }
 }
 
-const SUPPORTED_CURRENCIES = ['INR', 'USD'] as const;
+export async function toggleStudentMode(enabled: boolean) {
+  if (typeof enabled !== 'boolean') return { error: 'Invalid student mode.' };
+  return savePreference({ studentMode: enabled });
+}
 
 export async function updateCurrencyPreference(currency: string) {
-  try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return { error: 'Unauthorized' };
-    }
-
-    if (!(SUPPORTED_CURRENCIES as readonly string[]).includes(currency)) {
-      throw new Error(`Unsupported currency: ${currency}`);
-    }
-
-    await connectDB();
-
-    await Profile.findOneAndUpdate(
-      { userId: session.user.id },
-      { currency },
-      { new: true }
-    );
-
-    revalidatePath('/', 'layout');
-
-    return { success: true };
-  } catch (error) {
-    console.error('Error updating currency:', error);
-    throw new Error('Failed to update currency');
-  }
+  if (currency !== 'USD' && currency !== 'INR') return { error: 'Unsupported currency.' };
+  return savePreference({ currency });
 }

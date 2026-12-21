@@ -73,18 +73,42 @@ export function calculateTotalExpenses(budgets: { limit: number }[]): number {
   return budgets.reduce((sum, b) => sum + Math.max(0, b.limit), 0);
 }
 
+// USD is a display preference. The current storage contract is always INR.
+export const INR_PER_USD = 83;
+
+export function toRupees(value: number, currency: string) {
+  return currency === 'USD' ? Math.round(value * 100) * INR_PER_USD / 100 : value;
+}
+
+export function displayAmount(value: number, currency: string) {
+  return Number((currency === 'USD' ? value / INR_PER_USD : value).toFixed(2));
+}
+
+// An unchanged USD field must round-trip without losing paise.
+export function editedAmount(original: number, entered: number, currency: string) {
+  return displayAmount(original, currency) === entered ? original : toRupees(entered, currency);
+}
+
+export function normalizeMoneyFields(data:FormData, currency:string, fields:string[]){
+  if(currency !== 'USD')return;
+  for (const name of fields) {
+    const raw = data.get(name);
+    if(typeof raw==='string' && raw.trim())data.set(name,String(toRupees(Number(raw),currency)));
+  }
+}
+
 /**
  * Format a number as a currency string.
  * Supports INR (base) and USD (converted at 83 INR = 1 USD).
  */
 export function formatCurrency(amount: number, currency: string = 'INR'): string {
-  const rate = 83; // Fixed conversion rate: 1 USD = 83 INR
-  const displayAmount = currency === 'USD' ? amount / rate : amount;
+  const displayAmount = currency === 'USD' ? amount / INR_PER_USD : amount;
 
   return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', {
     style: 'currency',
     currency: currency,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(displayAmount);
 }
 
@@ -92,8 +116,7 @@ export function formatCurrency(amount: number, currency: string = 'INR'): string
  * Format a number with compact notation (e.g., 1.5L, 10K or $10K, $1.5M).
  */
 export function formatCompact(amount: number, currency: string = 'INR'): string {
-  const rate = 83;
-  const displayAmount = currency === 'USD' ? amount / rate : amount;
+  const displayAmount = currency === 'USD' ? amount / INR_PER_USD : amount;
   const absDisplayAmount = Math.abs(displayAmount);
 
   if (currency === 'USD') {

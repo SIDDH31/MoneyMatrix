@@ -10,15 +10,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import Link from 'next/link';
 import { Activity } from 'lucide-react';
+import Link from 'next/link';
 
-export function LoginForm() {
+export function LoginForm({student=false}:{student?:boolean}) {
   const [error, setError] = useState<string | undefined>('');
   const [isPending, startTransition] = useTransition();
 
   const form = useForm<z.infer<typeof loginSchema>>({
-    // @ts-ignore
     resolver: zodResolver(loginSchema),
     defaultValues: {
       email: '',
@@ -28,8 +27,8 @@ export function LoginForm() {
 
   const onSubmit = (values: z.infer<typeof loginSchema>) => {
     setError('');
-    startTransition(() => {
-      loginUser(values).then((data) => {
+    startTransition(async () => {
+      await loginUser(values,student).then((data) => {
         if (data?.error) {
           setError(data.error);
         }
@@ -40,11 +39,6 @@ export function LoginForm() {
   return (
     <Card className="w-full max-w-md mx-auto shadow-lg border-border">
       <CardHeader className="space-y-2 text-center">
-        <div className="flex justify-center mb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
-            <Activity className="h-6 w-6 text-primary-foreground" />
-          </div>
-        </div>
         <CardTitle className="text-2xl font-bold tracking-tight">Welcome back</CardTitle>
         <CardDescription>
           Enter your credentials to access your dashboard
@@ -55,10 +49,9 @@ export function LoginForm() {
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <div className="space-y-4">
               <FormField
-                // @ts-ignore
                 control={form.control}
                 name="email"
-                render={({ field }: any) => (
+                render={({ field }) => (
                   <FormItem>
                     <FormLabel>Email</FormLabel>
                     <FormControl>
@@ -66,6 +59,7 @@ export function LoginForm() {
                         {...field}
                         disabled={isPending}
                         placeholder="john.doe@example.com"
+                        autoComplete="username"
                         type="email"
                       />
                     </FormControl>
@@ -74,10 +68,9 @@ export function LoginForm() {
                 )}
               />
               <FormField
-                // @ts-ignore
                 control={form.control}
                 name="password"
-                render={({ field }: any) => (
+                render={({ field }) => (
                   <FormItem>
                     <FormLabel>Password</FormLabel>
                     <FormControl>
@@ -85,6 +78,7 @@ export function LoginForm() {
                         {...field}
                         disabled={isPending}
                         placeholder="******"
+                        autoComplete="current-password"
                         type="password"
                       />
                     </FormControl>
@@ -95,7 +89,7 @@ export function LoginForm() {
             </div>
             
             {error && (
-              <div className="bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 border border-red-500/50 text-sm p-3 rounded-md flex items-center gap-x-2">
+              <div role="alert" className="bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 border border-red-500/50 text-sm p-3 rounded-md flex items-center gap-x-2">
                 <Activity className="h-4 w-4" />
                 {error}
               </div>
@@ -109,8 +103,8 @@ export function LoginForm() {
       </CardContent>
       <CardFooter className="flex flex-col space-y-4 text-center">
         <div className="text-sm text-muted-foreground">
-          Don't have an account?{' '}
-          <Link href="/register" className="text-primary hover:underline">
+          Don&apos;t have an account?{' '}
+          <Link href={student ? '/register?mode=student' : '/register'} className="text-primary hover:underline">
             Sign up
           </Link>
         </div>

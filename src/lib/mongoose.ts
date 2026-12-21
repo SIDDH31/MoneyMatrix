@@ -7,7 +7,6 @@
 import mongoose from 'mongoose';
 
 declare global {
-  // eslint-disable-next-line no-var
   var _mongooseCache: { conn: typeof mongoose | null; promise: Promise<typeof mongoose> | null };
 }
 
@@ -25,7 +24,10 @@ export async function connectDB(): Promise<typeof mongoose> {
 
   if (!cached.promise) {
     cached.promise = mongoose
-      .connect(uri, { bufferCommands: false })
+      .connect(uri, {
+        bufferCommands: false,
+        serverSelectionTimeoutMS: process.env.NODE_ENV === 'development' ? 5000 : 30000,
+      })
       .then((m) => m);
   }
 

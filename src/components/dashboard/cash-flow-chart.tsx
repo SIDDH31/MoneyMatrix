@@ -1,156 +1,101 @@
 'use client';
-
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-} from 'recharts';
-import { formatCompact } from '@/lib/financial-engine';
-
+import { useState } from 'react';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import Link from 'next/link';
+import { formatCompact, formatCurrency } from '@/lib/financial-engine';
 import { useCurrency } from '@/components/providers/currency-provider';
-import { motion } from 'motion/react';
-
-interface CashFlowChartProps {
-  monthlyIncome: number;
-  monthlyExpenses: number;
-}
-
-export function CashFlowChart({
-  monthlyIncome,
-  monthlyExpenses,
-}: CashFlowChartProps) {
+export type CashMonth = { month: string; Income: number; Expenses: number };
+export function CashFlowChart({ months }: { months: CashMonth[] }) {
   const { currency } = useCurrency();
-  const monthlySavings = Math.max(0, monthlyIncome - monthlyExpenses);
-
-  // Simulated monthly data based on the user's current monthly figures (there is no transaction history yet).
-  // Labelled as the last six months ending this month, and the subtitle says it's an estimate.
-  const now = new Date();
-  const months = Array.from({ length: 6 }, (_, i) =>
-    new Date(now.getFullYear(), now.getMonth() - 5 + i, 1).toLocaleDateString('en-IN', { month: 'short' })
-  );
-  const data = months.map((month, index) => {
-    // Add slight variance for visual realism (deterministic based on index)
-    const variance = 1 + (((index * 7 + 3) % 11) - 5) / 100; // ±5% variance
-    const inc = Math.round(monthlyIncome * variance);
-    const exp = Math.round(monthlyExpenses * (1 + (((index * 5 + 1) % 9) - 4) / 100));
-    return {
-      month,
-      Income: inc,
-      Expenses: exp,
-      Savings: Math.max(0, inc - exp),
-    };
-  });
-
-  if (monthlyIncome === 0 && monthlyExpenses === 0) {
-    return (
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.3 }}
-        className="glass-card rounded-xl p-6"
-      >
-        <h3 className="text-base font-medium mb-2">Cash Flow</h3>
-        <div className="flex items-center justify-center h-48 text-muted-foreground text-sm">
-          No income or expense data available yet.
-        </div>
-      </motion.div>
-    );
-  }
-
+  const [period, setPeriod] = useState(6);
+  const data = months.slice(-period);
   return (
-    <motion.div 
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: 0.3 }}
-      className="glass-card rounded-xl p-6"
-    >
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h3 className="text-base font-medium">Cash Flow</h3>
-          <p className="text-sm text-muted-foreground">Income vs Expenses vs Savings (estimated from your monthly figures)</p>
-        </div>
-        <div className="flex gap-4 text-xs">
-          <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--chart-1)' }} />
-            Income
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--chart-4)' }} />
-            Expenses
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--chart-2)' }} />
-            Savings
-          </span>
+    <section className="glass-card min-w-0 rounded-2xl p-5 sm:p-6">
+      <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
+        <h2 className="font-semibold">Cash flow</h2>
+        <div className="flex bg-muted rounded-lg p-1">
+          {[3, 6, 12].map((n) => (
+            <button
+              key={n}
+              className="text-xs px-2 py-1.5 rounded-md aria-pressed:bg-card aria-pressed:shadow-sm cursor-pointer"
+              aria-pressed={n === period}
+              onClick={() => setPeriod(n)}
+            >
+              {n}M
+            </button>
+          ))}
         </div>
       </div>
-
-      <ResponsiveContainer width="100%" height={280}>
-        <AreaChart data={data} margin={{ top: 10, right: 10, left: 10, bottom: 10 }}>
-          <defs>
-            <linearGradient id="gradIncome" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.3} />
-              <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0} />
-            </linearGradient>
-            <linearGradient id="gradExpenses" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="var(--chart-4)" stopOpacity={0.3} />
-              <stop offset="95%" stopColor="var(--chart-4)" stopOpacity={0} />
-            </linearGradient>
-            <linearGradient id="gradSavings" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="var(--chart-2)" stopOpacity={0.3} />
-              <stop offset="95%" stopColor="var(--chart-2)" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-          <XAxis
-            dataKey="month"
-            tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis
-            tickFormatter={(v) => formatCompact(v, currency)}
-            tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
-            axisLine={false}
-            tickLine={false}
-          />
-          <Tooltip
-            formatter={(value: any, name: any) => [formatCompact(value, currency), name]}
-            contentStyle={{
-              backgroundColor: 'var(--popover)',
-              border: '1px solid var(--border)',
-              borderRadius: '8px',
-              fontSize: '13px',
-            }}
-          />
-          <Area
-            type="monotone"
-            dataKey="Income"
-            stroke="var(--chart-1)"
-            fill="url(#gradIncome)"
-            strokeWidth={2}
-          />
-          <Area
-            type="monotone"
-            dataKey="Expenses"
-            stroke="var(--chart-4)"
-            fill="url(#gradExpenses)"
-            strokeWidth={2}
-          />
-          <Area
-            type="monotone"
-            dataKey="Savings"
-            stroke="var(--chart-2)"
-            fill="url(#gradSavings)"
-            strokeWidth={2}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
-    </motion.div>
+      <p className="text-sm text-muted-foreground">
+        Recorded transactions ·{' '}
+        <Link className="text-primary underline" href="/dashboard/transactions">
+          View activity
+        </Link>
+      </p>
+      <div className="flex gap-4 my-5 text-xs">
+        <span>
+          <i className="inline-block size-2 rounded-full bg-chart-1 mr-1" /> Income
+        </span>
+        <span>
+          <i className="inline-block size-2 rounded-full bg-chart-2 mr-1" /> Expenses
+        </span>
+      </div>
+      {data.some((d) => d.Income || d.Expenses) ? (
+        <>
+          <ResponsiveContainer width="100%" height={242} minWidth={0}>
+            <BarChart data={data}>
+              <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 4" />
+              <XAxis dataKey="month" tickLine={false} axisLine={false} fontSize={11} minTickGap={5} />
+              <YAxis
+                width={60}
+                tickLine={false}
+                axisLine={false}
+                tickFormatter={(v) => formatCompact(v, currency)}
+                fontSize={11}
+              />
+              <Tooltip
+                cursor={{ fill: 'var(--muted)' }}
+                contentStyle={{
+                  background: 'var(--card)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 12,
+                }}
+                formatter={(value) => formatCurrency(Number(value), currency)}
+              />
+              <Bar
+                dataKey="Income"
+                fill="var(--chart-1)"
+                radius={[5, 5, 0, 0]}
+                maxBarSize={32}
+                isAnimationActive={false}
+              />
+              <Bar
+                dataKey="Expenses"
+                fill="var(--chart-2)"
+                radius={[5, 5, 0, 0]}
+                maxBarSize={32}
+                isAnimationActive={false}
+              />
+            </BarChart>
+          </ResponsiveContainer>
+          <table className="sr-only">
+            <caption>Monthly transactions</caption>
+            <tbody>
+              {data.map((d) => (
+                <tr key={d.month}>
+                  <th>{d.month}</th>
+                  <td>Income {formatCurrency(d.Income, currency)}</td>
+                  <td>Expenses {formatCurrency(d.Expenses, currency)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : (
+        <div className="h-52 grid place-content-center text-center text-muted-foreground text-sm">
+          No transactions recorded in this period.
+        </div>
+      )}
+    </section>
   );
 }

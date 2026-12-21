@@ -11,7 +11,7 @@ const SUGGESTED_QUESTIONS = [
   "How can I improve my financial health score?",
   "Am I saving enough for emergencies?",
   "Are my investments well-diversified?",
-  "When will I reach my emergency fund goal?",
+  "What is my net worth and monthly budget?",
 ];
 
 interface Message {
@@ -28,8 +28,19 @@ export function ChatInterface() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ provider: string; ready: boolean }>();
   const abortRef = useRef<AbortController | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const check = async () => {
+      const res = await fetch('/api/chat', { signal: ctrl.signal, cache: 'no-store' });
+      if (res.ok) setStatus(await res.json());
+    };
+    void check().catch(() => {});
+    return () => ctrl.abort();
+  }, []);
 
   // Auto-scroll to bottom as tokens stream in
   useEffect(() => {
@@ -61,7 +72,7 @@ export function ChatInterface() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            messages: history.map(({ role, content }) => ({ role, content })),
+            messages: history.slice(-12).map(({ role, content }) => ({ role, content: content.slice(0, 4000) })),
           }),
           signal: controller.signal,
         });
@@ -71,6 +82,8 @@ export function ChatInterface() {
           throw new Error(data?.error ?? 'Failed to get a response. Please try again.');
         }
 
+        const source = res.headers.get('X-AI-Provider');
+        if (source && source !== 'dashboard') setStatus({ provider: source, ready: true });
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let reply = '';
@@ -115,7 +128,7 @@ export function ChatInterface() {
   const waitingForFirstToken = isLoading && lastMessage?.role === 'assistant' && !lastMessage.content;
 
   return (
-    <div className="flex flex-col h-[600px] w-full max-w-md mx-auto bg-card border rounded-xl overflow-hidden shadow-sm">
+    <div className="flex flex-col h-full min-h-0 w-full max-w-md mx-auto bg-card border rounded-xl overflow-hidden shadow-sm">
       {/* Header */}
       <div className="flex items-center justify-between p-4 border-b bg-muted/30">
         <div className="flex items-center gap-2">
@@ -124,7 +137,11 @@ export function ChatInterface() {
           </div>
           <div>
             <h3 className="font-semibold text-sm">AI Financial Advisor</h3>
-            <p className="text-xs text-muted-foreground">Powered by MoneyMatrix Engine</p>
+            <p className="text-xs text-muted-foreground" role="status">
+              {!status ? 'MoneyMatrix' : status.provider === 'local'
+                ? status.ready ? 'Local AI · Qwen' : 'Local AI · Starting or offline'
+                : 'External AI · ' + status.provider}
+            </p>
           </div>
         </div>
         <Button variant="ghost" size="icon" onClick={clearChat} title="Clear conversation">
@@ -135,7 +152,7 @@ export function ChatInterface() {
       {/* Messages Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 && !error ? (
-          <div className="flex flex-col items-center justify-center h-full text-center space-y-6">
+          <div className="flex flex-col items-center justify-center min-h-full text-center space-y-6">
             <div className="bg-primary/5 p-4 rounded-full">
               <Bot className="w-8 h-8 text-primary" />
             </div>
@@ -183,7 +200,7 @@ export function ChatInterface() {
                         : 'bg-muted text-foreground rounded-tl-none prose prose-sm dark:prose-invert'
                     )}
                   >
-                    {m.role === 'user' ? m.content : <ReactMarkdown>{m.content}</ReactMarkdown>}
+                    {m.role === 'user' ? m.content : <ReactMarkdown disallowedElements={['img']}>{m.content}</ReactMarkdown>}
                   </div>
                 </div>
               ))}
@@ -218,10 +235,10 @@ export function ChatInterface() {
           <Input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about your finances..."
+            aria-label="Your question" placeholder="Ask about your finances..."
             className="flex-1 rounded-full px-4"
             disabled={isLoading}
-            maxLength={4000}
+            maxLength={status?.provider === 'local' ? 2000 : 4000}
           />
           {isLoading ? (
             <Button
@@ -235,7 +252,7 @@ export function ChatInterface() {
               <Square className="w-4 h-4" />
             </Button>
           ) : (
-            <Button type="submit" size="icon" className="rounded-full shrink-0" disabled={!input.trim()}>
+            <Button aria-label="Send message" type="submit" size="icon" className="rounded-full shrink-0" disabled={!input.trim()}>
               <Send className="w-4 h-4" />
             </Button>
           )}

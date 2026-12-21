@@ -1,5 +1,6 @@
 "use client";
 
+import Link from 'next/link';
 import { motion } from "motion/react";
 import {
   formatCurrency,
@@ -54,14 +55,14 @@ export function GoalsSection({ goals, monthlySavingCapacity }: GoalsSectionProps
       >
         <div className="flex items-center gap-2 mb-4">
           <Target className="h-5 w-5 text-primary" />
-          <h3 className="text-base font-medium">Financial Goals</h3>
+          <h3 className="text-base font-medium"><Link href="/dashboard/goals" className="hover:underline">Financial Goals →</Link></h3>
         </div>
         <div className="flex flex-col items-center justify-center py-8 text-center">
           <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center mb-3">
             <Target className="h-6 w-6 text-muted-foreground" />
           </div>
           <p className="text-sm text-muted-foreground">
-            No active goals. Set financial targets to track your progress.
+            No active goals. <Link className="underline" href="/dashboard/goals">Set your first target</Link>
           </p>
         </div>
       </motion.div>
@@ -78,7 +79,7 @@ export function GoalsSection({ goals, monthlySavingCapacity }: GoalsSectionProps
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Target className="h-5 w-5 text-primary" />
-          <h3 className="text-base font-medium">Financial Goals</h3>
+          <h3 className="text-base font-medium"><Link href="/dashboard/goals" className="hover:underline">Financial Goals →</Link></h3>
         </div>
         <span className="text-xs text-muted-foreground">
           {activeGoals.length} active {activeGoals.length === 1 ? 'goal' : 'goals'}
@@ -89,9 +90,7 @@ export function GoalsSection({ goals, monthlySavingCapacity }: GoalsSectionProps
         {activeGoals.map((goal) => {
           const progress = calculateGoalProgress(goal.currentAmount, goal.targetAmount);
           const remaining = Math.max(0, goal.targetAmount - goal.currentAmount);
-          const requiredMonthly = remaining > 0 && monthlySavingCapacity > 0
-            ? Math.ceil(remaining / Math.max(1, monthlySavingCapacity > 0 ? remaining / monthlySavingCapacity : 12))
-            : null;
+
 
           const projected = calculateProjectedCompletion(
             goal.currentAmount,

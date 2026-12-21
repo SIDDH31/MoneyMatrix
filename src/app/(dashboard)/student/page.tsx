@@ -1,3 +1,4 @@
+import { cashHistory } from '@/lib/cash-history';
 import { auth } from '@/lib/auth';
 import { connectDB } from '@/lib/mongoose';
 import { Profile, BankAccount, Asset, FinancialGoal, Budget } from '@/lib/models';
@@ -28,17 +29,20 @@ export default async function StudentDashboardPage() {
 
   await connectDB();
 
-  const [profile, bankAccounts, assets, goals, budgets] = await Promise.all([
+  const [profile, bankAccounts, assets, goals, budgets, [actual]] = await Promise.all([
     Profile.findOne({ userId }).lean(),
     BankAccount.find({ userId, isActive: true }).lean(),
     Asset.find({ userId }).lean(),
     FinancialGoal.find({ userId }).sort({ createdAt: -1 }).lean(),
     Budget.find({ userId, isActive: true }).lean(),
+    cashHistory(userId, new Date(), 1),
   ]);
 
   if (!profile) {
     redirect('/onboarding');
   }
+
+  if (!profile.studentMode) redirect('/dashboard');
 
   // Fetch user name from users collection
   const db = mongoose.connection.db;
@@ -88,7 +92,7 @@ export default async function StudentDashboardPage() {
         monthlyIncome={monthlyIncome}
         monthlyExpenses={monthlyExpenses}
         totalSavings={totalSavings}
-        savingsRate={savingsRate}
+        actual={actual}
       />
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">

@@ -3,18 +3,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import {
-  LayoutDashboard,
-  Target,
-  ArrowLeftRight,
-  Settings,
-  Activity,
-  Menu,
-  X,
-  Newspaper,
-} from 'lucide-react';
+import { LayoutDashboard, Target, ArrowLeftRight, Settings, Menu, Newspaper } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { AIAdvisorSheet } from './ai-advisor-sheet';
+import { Brand } from '@/components/layout/brand';
+import { toast } from 'sonner';
 
 type NavItem = { href: string; label: string; icon: typeof LayoutDashboard };
 
@@ -38,12 +32,18 @@ export function Sidebar({ userName, userEmail, studentMode }: SidebarProps) {
 
   const handleToggle = async (checked: boolean) => {
     setIsPending(true);
-    await toggleStudentMode(checked);
-    setIsPending(false);
-    if (checked) {
-      router.push('/student');
-    } else {
-      router.push('/dashboard');
+    try {
+      const result = await toggleStudentMode(checked);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      setMobileOpen(false);
+      router.push(checked ? '/student' : '/dashboard');
+    } catch {
+      toast.error('Could not update student mode.');
+    } finally {
+      setIsPending(false);
     }
   };
 
@@ -64,95 +64,89 @@ export function Sidebar({ userName, userEmail, studentMode }: SidebarProps) {
         { href: '/dashboard/settings', label: 'Settings', icon: Settings },
       ];
 
+  const panel = (id: string) => (
+    <div className="flex flex-col h-full overflow-auto">
+      <div className="px-5 py-6">
+        <Brand />
+      </div>
+      <p className="text-[11px] px-6 mt-6 uppercase tracking-widest text-muted-foreground font-medium">
+        Workspace
+      </p>
+      <nav className="flex-1 px-3 py-4 space-y-1">
+        {currentNavItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => setMobileOpen(false)}
+              className={cn(
+                'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
+                isActive
+                  ? 'bg-primary/10 text-primary'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      {id === 'desktop-student' && <AIAdvisorSheet inline />}
+      {/* Student Mode Toggle */}
+      <div className="px-4 py-4 border-t">
+        <div className="flex items-center justify-between bg-muted/50 p-3 rounded-lg border">
+          <div className="flex items-center gap-2">
+            <GraduationCap className="h-4 w-4 text-primary" />
+            <Label htmlFor={id} className="text-sm cursor-pointer">
+              Student Mode
+            </Label>
+          </div>
+          <Switch
+            id={id}
+            aria-label="Student Mode"
+            checked={studentMode}
+            onCheckedChange={handleToggle}
+            disabled={isPending}
+          />
+        </div>
+      </div>
+
+      {/* User info */}
+      <div className="px-4 py-4 border-t">
+        <div className="flex items-center gap-3">
+          <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
+            {userName?.charAt(0)?.toUpperCase() || '?'}
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium truncate">{userName || 'User'}</p>
+            <p className="text-xs text-muted-foreground truncate">{userEmail || ''}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
   return (
     <>
-      {/* Mobile toggle */}
-      <Button
-        variant="outline"
-        size="icon-sm"
-        className="fixed top-4 left-4 z-50 lg:hidden"
-        onClick={() => setMobileOpen(!mobileOpen)}
-        aria-label="Toggle navigation"
-      >
-        {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-      </Button>
-
-      {/* Overlay */}
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-
-      {/* Sidebar */}
-      <aside
-        className={cn(
-          'fixed inset-y-0 left-0 z-40 w-64 bg-card border-r flex flex-col transition-transform duration-200 lg:translate-x-0 lg:static lg:z-auto',
-          mobileOpen ? 'translate-x-0' : '-translate-x-full'
-        )}
-      >
-        {/* Logo */}
-        <div className="flex items-center gap-2 px-6 py-5 border-b">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-            <Activity className="h-4 w-4 text-primary-foreground" />
-          </div>
-          <span className="font-bold text-lg tracking-tight">MoneyMatrix</span>
-        </div>
-
-        {/* Navigation */}
-        <nav className="flex-1 px-3 py-4 space-y-1">
-          {currentNavItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className={cn(
-                  'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
-                  isActive
-                    ? 'bg-primary/10 text-primary'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                )}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Student Mode Toggle */}
-        <div className="px-4 py-4 border-t">
-          <div className="flex items-center justify-between bg-muted/50 p-3 rounded-lg border">
-            <div className="flex items-center gap-2">
-              <GraduationCap className="h-4 w-4 text-primary" />
-              <Label htmlFor="student-mode" className="text-sm cursor-pointer">Student Mode</Label>
-            </div>
-            <Switch 
-              id="student-mode" 
-              checked={studentMode} 
-              onCheckedChange={handleToggle}
-              disabled={isPending}
-            />
-          </div>
-        </div>
-
-        {/* User info */}
-        <div className="px-4 py-4 border-t">
-          <div className="flex items-center gap-3">
-            <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
-              {userName?.charAt(0)?.toUpperCase() || '?'}
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-medium truncate">{userName || 'User'}</p>
-              <p className="text-xs text-muted-foreground truncate">{userEmail || ''}</p>
-            </div>
-          </div>
-        </div>
+      <aside className="hidden lg:block sticky top-0 w-60 h-dvh shrink-0 border-r bg-card">
+        {panel('desktop-student')}
       </aside>
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <SheetTrigger
+          className="fixed left-4 top-3 bg-card border p-2.5 rounded-xl z-30 shadow-sm lg:hidden"
+          aria-label="Toggle navigation"
+        >
+          <Menu size={19} />
+        </SheetTrigger>
+        <SheetContent side="left" className="p-0 w-[min(320px,90vw)]">
+          <SheetTitle className="sr-only">Navigation</SheetTitle>
+          {panel('mobile-student')}
+        </SheetContent>
+      </Sheet>
     </>
   );
 }

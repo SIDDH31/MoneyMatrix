@@ -95,7 +95,7 @@ export function NetWorthChart({
             tickLine={false}
           />
           <Tooltip
-            formatter={(value: any) => [formatCompact(Math.abs(value), currency), '']}
+            formatter={(value) => [formatCompact(Math.abs(Number(value)), currency), '']}
             contentStyle={{
               backgroundColor: 'var(--popover)',
               border: '1px solid var(--border)',

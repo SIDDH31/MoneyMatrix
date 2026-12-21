@@ -5,7 +5,7 @@ import { Profile } from '@/lib/models';
 import mongoose from 'mongoose';
 import { Sidebar } from '@/components/dashboard/sidebar';
 import { AIAdvisorSheet } from '@/components/dashboard/ai-advisor-sheet';
-import { PageTransition } from '@/components/page-transition';
+
 import { CurrencyProvider } from '@/components/providers/currency-provider';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -38,18 +38,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <CurrencyProvider initialCurrency={profile?.currency ?? 'INR'}>
-      <div className="flex min-h-screen bg-mesh">
+      <div className="workspace flex min-h-screen">
         <Sidebar
           userName={userName}
           userEmail={userEmail}
           studentMode={profile?.studentMode ?? false}
         />
-        <main className="flex-1 lg:ml-0 overflow-y-auto">
+        <main className="flex-1 min-w-0">
           {/* Top padding clears the mobile menu button; bottom padding keeps content above the floating AI Advisor button */}
           <div className="px-4 pt-16 pb-28 sm:px-6 lg:p-8 lg:pb-28 max-w-[1400px] mx-auto min-h-full">
-            <PageTransition>
-              {children}
-            </PageTransition>
+            {children}
           </div>
         </main>
         <AIAdvisorSheet />

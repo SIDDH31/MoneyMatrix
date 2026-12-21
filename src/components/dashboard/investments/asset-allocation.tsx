@@ -78,7 +78,7 @@ export function AssetAllocation({ analytics }: { analytics: PortfolioSummary }) 
                 ))}
               </Pie>
               <Tooltip 
-                formatter={(value: any) => [formatCurrency(Number(value), currency), '']}
+                formatter={(value) => [formatCurrency(Number(value), currency), '']}
                 labelFormatter={(label) => label}
                 contentStyle={{ borderRadius: '8px', border: '1px solid hsl(var(--border))', backgroundColor: 'hsl(var(--background))' }}
               />

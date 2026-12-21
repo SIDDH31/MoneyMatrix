@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { connectDB } from '@/lib/mongoose';
+import { cashHistory, topExpenses } from '@/lib/cash-history';
 import { Profile, Transaction } from '@/lib/models';
 import { TransactionManager, type TransactionRow } from '@/components/dashboard/transactions/transaction-manager';
 
@@ -18,13 +19,18 @@ export default async function TransactionsPage() {
   await connectDB();
   if (!(await Profile.exists({ userId }))) redirect('/onboarding');
 
-  const since = new Date();
-  since.setDate(since.getDate() - 90);
-
-  const transactions = await Transaction.find({ userId, type: { $in: ['INCOME', 'EXPENSE'] }, date: { $gte: since } })
-    .sort({ date: -1, createdAt: -1 })
-    .limit(500)
-    .lean();
+  const now = new Date();
+  const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 89));
+  const [transactions, [actual], categories] = await Promise.all([
+    Transaction.find({ userId, type: { $in: ['INCOME', 'EXPENSE'] }, date: { $gte: since } })
+      .select('type amount category description date')
+      .sort({ date: -1, createdAt: -1 })
+      .limit(500)
+      .lean(),
+    cashHistory(userId, now, 1),
+    topExpenses(userId, now),
+  ]);
+  const monthName = now.toLocaleDateString('en-IN', { timeZone: 'UTC', month: 'long' });
 
   const rows: TransactionRow[] = transactions.map((t) => ({
     id: t._id.toString(),
@@ -35,5 +41,5 @@ export default async function TransactionsPage() {
     date: new Date(t.date).toISOString(),
   }));
 
-  return <TransactionManager transactions={rows} />;
+  return <TransactionManager transactions={rows} actual={actual} topCategories={categories} monthName={monthName} />;
 }

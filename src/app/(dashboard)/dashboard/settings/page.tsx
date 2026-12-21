@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import mongoose from 'mongoose';
 import { auth } from '@/lib/auth';
 import { connectDB } from '@/lib/mongoose';
-import { Profile } from '@/lib/models';
+import { Profile, Budget } from '@/lib/models';
 import { SettingsForm, type SettingsValues } from '@/components/dashboard/settings/settings-form';
 
 export const metadata: Metadata = {
@@ -17,7 +17,10 @@ export default async function SettingsPage() {
   const userId = session.user.id;
 
   await connectDB();
-  const profile = await Profile.findOne({ userId }).lean();
+  const [profile, budgets] = await Promise.all([
+    Profile.findOne({ userId }).lean(),
+    Budget.find({ userId, isActive: true, period: 'MONTHLY' }).select('category limit').lean(),
+  ]);
   if (!profile) redirect('/onboarding');
 
   let name = session.user.name ?? '';
@@ -42,6 +45,7 @@ export default async function SettingsPage() {
     incomeType: (profile.incomeType as SettingsValues['incomeType']) ?? 'OTHER',
     currency: profile.currency === 'USD' ? 'USD' : 'INR',
     studentMode: profile.studentMode ?? false,
+    budgets: Object.fromEntries(budgets.map(b => [b.category, b.limit])),
   };
 
   return (
@@ -50,7 +54,7 @@ export default async function SettingsPage() {
         <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
         <p className="text-muted-foreground mt-1">Update your profile, income and preferences.</p>
       </div>
-      <SettingsForm initial={initial} />
+      <SettingsForm key={initial.currency} initial={initial} />
     </div>
   );
 }

@@ -13,12 +13,16 @@ export function EducationCards({ savingsRate, monthlyExpenses, monthlyIncome, no
   
   // Calculate dynamic insights based on student logic
   let insightText = '';
-  if (monthlyExpenses > monthlyIncome && monthlyIncome > 0) {
-    insightText = "Warning: You are spending more than your allowance. Try identifying subscriptions or wants you can cut back on.";
+  if (!monthlyIncome) {
+    insightText = "Add your expected income in Settings to compare it with your budget.";
+  } else if (!monthlyExpenses) {
+    insightText = "Set monthly limits in Settings to see how much your plan leaves for savings.";
+  } else if (monthlyExpenses > monthlyIncome) {
+    insightText = "Your budget exceeds your planned income. Try identifying subscriptions or wants you can cut back on.";
   } else if (savingsRate < 10) {
-    insightText = "Tip: Try the 50/30/20 rule! Aim to save 20% of your allowance for future goals.";
+    insightText = "Your current plan leaves less than 10% for savings. Review the categories in Settings.";
   } else {
-    insightText = "Great job! You have a healthy savings rate. Consider learning about low-risk investments to grow your wealth.";
+    insightText = "Compare the savings in your plan with the net amount you recorded this month.";
   }
 
   // Real share of income going to subscriptions and entertainment
@@ -38,7 +42,7 @@ export function EducationCards({ savingsRate, monthlyExpenses, monthlyIncome, no
           <div>
             <h4 className="font-semibold text-sm mb-1">Your Personal Insight</h4>
             <p className="text-sm text-muted-foreground">
-              {insightText}{nonEssentialExpenses > 0 && ` You're spending about ${nonEssentialPercentage}% of your income on subscriptions and entertainment.`}
+              {insightText}{nonEssentialExpenses > 0 && monthlyIncome > 0 && ` You budgeted about ${nonEssentialPercentage}% of your income on subscriptions and entertainment.`}
             </p>
           </div>
         </div>
@@ -51,7 +55,7 @@ export function EducationCards({ savingsRate, monthlyExpenses, monthlyIncome, no
           <div>
             <h4 className="font-semibold text-sm">What is an Emergency Fund?</h4>
             <p className="text-sm text-muted-foreground mt-1">
-              It's a cash reserve kept specifically for unplanned expenses or financial emergencies. 
+              It&apos;s a cash reserve kept specifically for unplanned expenses or financial emergencies.
               Aim to save 3-6 months of your expenses so you never have to rely on debt.
             </p>
           </div>

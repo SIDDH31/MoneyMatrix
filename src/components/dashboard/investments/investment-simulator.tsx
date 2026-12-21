@@ -79,7 +79,7 @@ export function InvestmentSimulator() {
               min={0} 
               max={100000} 
               step={1000} 
-              onValueChange={(val: any) => setInitialInvestment(val[0])} 
+              onValueChange={(val) => setInitialInvestment(Array.isArray(val) ? val[0] : val)}
             />
           </div>
 
@@ -93,7 +93,7 @@ export function InvestmentSimulator() {
               min={0} 
               max={5000} 
               step={100} 
-              onValueChange={(val: any) => setMonthlyContribution(val[0])} 
+              onValueChange={(val) => setMonthlyContribution(Array.isArray(val) ? val[0] : val)}
             />
           </div>
 
@@ -107,7 +107,7 @@ export function InvestmentSimulator() {
               min={1} 
               max={20} 
               step={0.5} 
-              onValueChange={(val: any) => setExpectedReturn(val[0])} 
+              onValueChange={(val) => setExpectedReturn(Array.isArray(val) ? val[0] : val)}
             />
           </div>
 
@@ -121,7 +121,7 @@ export function InvestmentSimulator() {
               min={1} 
               max={40} 
               step={1} 
-              onValueChange={(val: any) => setYears(val[0])} 
+              onValueChange={(val) => setYears(Array.isArray(val) ? val[0] : val)}
             />
           </div>
         </div>
@@ -166,7 +166,7 @@ export function InvestmentSimulator() {
                 width={60}
               />
               <Tooltip 
-                formatter={(value: any) => [formatCurrency(Number(value), currency), '']}
+                formatter={(value) => [formatCurrency(Number(value), currency), '']}
                 contentStyle={{ borderRadius: '8px', border: '1px solid hsl(var(--border))', backgroundColor: 'hsl(var(--background))' }}
               />
               <Area 

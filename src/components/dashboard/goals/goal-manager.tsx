@@ -10,7 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { createGoal, contributeToGoal, deleteGoal, setGoalStatus } from '@/actions/goals';
-import { calculateGoalProgress, calculateProjectedCompletion, formatCurrency } from '@/lib/financial-engine';
+import { calculateGoalProgress, calculateProjectedCompletion, formatCurrency, normalizeMoneyFields, toRupees } from '@/lib/financial-engine';
 import { useCurrency } from '@/components/providers/currency-provider';
 import { cn } from '@/lib/utils';
 
@@ -41,6 +41,7 @@ function AddGoalDialog() {
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
+    normalizeMoneyFields(formData,currency,['targetAmount','currentAmount']);
     setError('');
     startTransition(async () => {
       const result = await createGoal(formData);
@@ -74,11 +75,11 @@ function AddGoalDialog() {
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="goal-target">Target ({symbol})</Label>
-              <Input id="goal-target" name="targetAmount" type="number" min="1" step="1" placeholder="50000" required />
+              <Input id="goal-target" name="targetAmount" type="number" min="0.01" step="0.01" placeholder="50000" required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="goal-current">Saved so far ({symbol})</Label>
-              <Input id="goal-current" name="currentAmount" type="number" min="0" step="1" placeholder="0" />
+              <Input id="goal-current" name="currentAmount" type="number" min="0" step="0.01" placeholder="0" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -125,19 +126,18 @@ function GoalCard({ goal, monthlySavingCapacity }: { goal: GoalRow; monthlySavin
   const paused = goal.status === 'PAUSED';
   const projected = !done && !paused ? calculateProjectedCompletion(goal.currentAmount, goal.targetAmount, monthlySavingCapacity) : null;
 
-  const run = (action: () => Promise<{ success: true } | { error: string }>, okMessage: string) =>
+  const run = (action: () => Promise<{ success: true } | { error: string }>, okMessage: string, onSuccess?: () => void) =>
     startTransition(async () => {
       const result = await action();
       if ('error' in result) toast.error(result.error);
-      else toast.success(okMessage);
+      else { onSuccess?.(); toast.success(okMessage); }
     });
 
   const addMoney = (e: FormEvent) => {
     e.preventDefault();
-    const value = Number(amount);
+    const value = toRupees(Number(amount),currency);
     if (!Number.isFinite(value) || value <= 0) return;
-    run(() => contributeToGoal(goal.id, value), `Added ${formatCurrency(value, currency)} to ${goal.name}`);
-    setAmount('');
+    run(() => contributeToGoal(goal.id, value), `Added ${formatCurrency(value, currency)} to ${goal.name}`, () => setAmount(''));
   };
 
   return (
@@ -176,11 +176,11 @@ function GoalCard({ goal, monthlySavingCapacity }: { goal: GoalRow; monthlySavin
             <form onSubmit={addMoney} className="flex flex-1 min-w-[200px] gap-2">
               <Input
                 type="number"
-                min="1"
-                step="1"
+                min="0.01"
+                step="0.01"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder="Add savings"
+                placeholder={currency === "USD" ? "Add savings ($)" : "Add savings (₹)"}
                 aria-label={`Amount to add to ${goal.name}`}
                 className="h-9"
                 disabled={pending}
@@ -239,7 +239,8 @@ function GoalCard({ goal, monthlySavingCapacity }: { goal: GoalRow; monthlySavin
 
 export function GoalManager({ goals, monthlySavingCapacity }: { goals: GoalRow[]; monthlySavingCapacity: number }) {
   const { currency } = useCurrency();
-  const active = goals.filter((g) => g.status === 'ACTIVE' || g.status === 'PAUSED');
+  const open = goals.filter((g) => g.status === 'ACTIVE' || g.status === 'PAUSED');
+  const active = open.filter(g => g.status === 'ACTIVE');
   const completed = goals.filter((g) => g.status === 'COMPLETED');
   const totalTarget = active.reduce((s, g) => s + g.targetAmount, 0);
   const totalSaved = active.reduce((s, g) => s + g.currentAmount, 0);
@@ -271,7 +272,7 @@ export function GoalManager({ goals, monthlySavingCapacity }: { goals: GoalRow[]
       ) : (
         <>
           <div className="grid gap-4 md:grid-cols-2">
-            {active.map((g) => (
+            {open.map((g) => (
               <GoalCard key={g.id} goal={g} monthlySavingCapacity={monthlySavingCapacity} />
             ))}
           </div>

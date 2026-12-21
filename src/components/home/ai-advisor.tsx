@@ -1,4 +1,4 @@
-import { BrainCircuit, Sparkles, TrendingUp } from 'lucide-react';
+import { BrainCircuit, Sparkles } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 
 export function AiAdvisor() {
@@ -9,21 +9,21 @@ export function AiAdvisor() {
           <div>
             <div className="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-sm font-medium text-primary mb-6">
               <Sparkles className="mr-2 h-4 w-4" />
-              Powered by Google Gemini
+              AI Advisor · Sample conversation
             </div>
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl mb-6">
               Your personal AI <br /> Financial Advisor
             </h2>
             <p className="text-lg text-muted-foreground mb-8 leading-relaxed">
-              We separate the math from the advice. Our deterministic calculation engine handles the complex financial models, while Gemini AI provides natural-language insights, personalized recommendations, and educational content based on your unique data.
+              Ask about recorded spending, planned income or savings goals. MoneyMatrix calculates your figures and uses a local AI model by default to explain them.
             </p>
-            
+
             <ul className="space-y-4">
               {[
                 'Context-aware spending analysis',
                 'Personalized investment education',
-                'Proactive budget alerts and suggestions',
-                'Interactive financial Q&A'
+                'Budget planning suggestions',
+                'Interactive financial Q&A',
               ].map((item, i) => (
                 <li key={i} className="flex items-center text-foreground">
                   <div className="mr-3 flex h-6 w-6 items-center justify-center rounded-full bg-primary/20 text-primary">
@@ -34,7 +34,7 @@ export function AiAdvisor() {
               ))}
             </ul>
           </div>
-          
+
           <div className="relative">
             <div className="absolute inset-0 bg-gradient-to-tr from-primary/20 to-transparent blur-3xl -z-10 rounded-full" />
             <Card className="border-border/50 shadow-2xl p-6 bg-card/80 backdrop-blur-sm">
@@ -44,7 +44,7 @@ export function AiAdvisor() {
                     <BrainCircuit className="h-4 w-4 text-primary-foreground" />
                   </div>
                   <div className="bg-muted rounded-2xl rounded-tl-none p-4 text-sm">
-                    Based on your portfolio data, your technology sector allocation is at 45%. While tech has performed well (18% CAGR), you might consider diversifying into index funds to reduce volatility risk.
+                    Your monthly budget is ₹20,000. You have logged ₹12,000 in expenses so far this month.
                   </div>
                 </div>
                 <div className="flex gap-4 flex-row-reverse">
@@ -52,7 +52,7 @@ export function AiAdvisor() {
                     ME
                   </div>
                   <div className="bg-primary text-primary-foreground rounded-2xl rounded-tr-none p-4 text-sm">
-                    What's a good index fund strategy for a beginner?
+                    What are my three largest budget categories?
                   </div>
                 </div>
                 <div className="flex gap-4">
@@ -60,19 +60,21 @@ export function AiAdvisor() {
                     <BrainCircuit className="h-4 w-4 text-primary-foreground" />
                   </div>
                   <div className="bg-muted rounded-2xl rounded-tl-none p-4 text-sm flex flex-col gap-2">
-                    <p>For beginners, a "Three-Fund Portfolio" is a great starting point. It typically consists of:</p>
+                    <p>
+                      Here are your three largest monthly limits.
+                    </p>
                     <div className="bg-background rounded p-2 text-xs border">
                       <div className="flex justify-between mb-1">
-                        <span>Total Domestic Stock Market</span>
-                        <span className="font-semibold text-primary">60%</span>
+                        <span>Housing</span>
+                        <span className="font-semibold text-primary">₹12,000</span>
                       </div>
                       <div className="flex justify-between mb-1">
-                        <span>Total International Stock Market</span>
-                        <span className="font-semibold text-primary">20%</span>
+                        <span>Food</span>
+                        <span className="font-semibold text-primary">₹4,500</span>
                       </div>
                       <div className="flex justify-between">
-                        <span>Total Bond Market</span>
-                        <span className="font-semibold text-primary">20%</span>
+                        <span>Transport</span>
+                        <span className="font-semibold text-primary">₹3,500</span>
                       </div>
                     </div>
                   </div>

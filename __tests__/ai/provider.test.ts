@@ -19,29 +19,33 @@ function sseResponse(frames: string[], status = 200) {
 describe('getAIConfig', () => {
   beforeEach(() => KEYS.forEach((k) => delete process.env[k]));
 
-  it('returns null when no key is configured', () => {
-    expect(getAIConfig()).toBeNull();
+  it('defaults to keyless local Qwen', () => {
+    expect(getAIConfig()).toEqual({ provider: 'local', model: 'qwen', baseURL: 'http://127.0.0.1:18081/v1' });
   });
 
   it('ignores placeholder values copied from .env.example', () => {
+    process.env.AI_PROVIDER = 'gemini';
     process.env.GEMINI_API_KEY = '"your-gemini-api-key"';
     expect(getAIConfig()).toBeNull();
   });
 
-  it('auto-detects Gemini from its key', () => {
+  it('requires explicit selection of Gemini', () => {
     process.env.GEMINI_API_KEY = 'g-key';
+    expect(getAIConfig()?.provider).toBe('local');
+    process.env.AI_PROVIDER = 'gemini';
     expect(getAIConfig()).toMatchObject({ provider: 'gemini', model: 'gemini-3.8-flash' });
   });
 
-  it('prefers NVIDIA when both keys are set, unless AI_PROVIDER overrides', () => {
+  it('keeps data local even when both keys are set', () => {
     process.env.GEMINI_API_KEY = 'g-key';
     process.env.NVIDIA_API_KEY = 'nvapi-x';
-    expect(getAIConfig()?.provider).toBe('nvidia');
+    expect(getAIConfig()?.provider).toBe('local');
     process.env.AI_PROVIDER = 'gemini';
     expect(getAIConfig()?.provider).toBe('gemini');
   });
 
   it('honours AI_MODEL', () => {
+    process.env.AI_PROVIDER = 'nvidia';
     process.env.NVIDIA_API_KEY = 'nvapi-x';
     process.env.AI_MODEL = 'meta/llama-3.3-70b-instruct';
     expect(getAIConfig()?.model).toBe('meta/llama-3.3-70b-instruct');
@@ -52,6 +56,21 @@ describe('streamChatCompletion', () => {
   const config = { provider: 'nvidia' as const, apiKey: 'nvapi-x', baseURL: 'https://integrate.api.nvidia.com/v1', model: 'm' };
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps local requests on loopback without a key, redirect or cloud retry', async () => {
+    vi.stubEnv('AI_PROVIDER', 'local');
+    vi.stubEnv('AI_BASE_URL', 'https://example.invalid');
+    const request = vi.fn().mockRejectedValue(new TypeError('offline'));
+    vi.stubGlobal('fetch', request);
+    await expect(streamChatCompletion(getAIConfig()!, [])).rejects.toMatchObject({ status: 503 });
+    expect(request).toHaveBeenCalledTimes(1);
+    const [url, init] = request.mock.calls[0];
+    expect(url).toBe('http://127.0.0.1:18081/v1/chat/completions');
+    expect(init.redirect).toBe('error');
+    expect(init.headers.Authorization).toBeUndefined();
+    expect(JSON.parse(init.body)).toMatchObject({ stream: true, max_tokens: 320, temperature: 0.1 });
+    vi.unstubAllEnvs();
+  });
 
   it('parses SSE tokens split across chunk boundaries', async () => {
     const fetchMock = vi.fn().mockResolvedValue(

@@ -1,34 +1,17 @@
-/**
- * AI Provider Configuration
- *
- * MoneyMatrix talks to any OpenAI-compatible Chat Completions API.
- * Supported out of the box:
- *   - NVIDIA NIM  (default)  -> Llama 3.1 70B Instruct, free credits at build.nvidia.com
- *   - Google Gemini          -> via Gemini's OpenAI-compatible endpoint
- *   - Any other OpenAI-compatible server (OpenAI, Groq, Ollama, ...) via AI_BASE_URL
- *
- * Configure in .env.local:
- *   AI_PROVIDER=nvidia | gemini | custom   (optional; auto-detected from which key is set)
- *   NVIDIA_API_KEY=...                       (for nvidia)
- *   GEMINI_API_KEY=...                       (for gemini)
- *   AI_API_KEY=... + AI_BASE_URL=...         (for custom)
- *   AI_MODEL=...                             (optional model override)
- *
- * Server-side only. NEVER import this in client components.
- */
-
-export type AIProviderName = 'nvidia' | 'gemini' | 'custom';
+// Server-only. External providers must be explicitly selected.
+export const LOCAL_AI_URL = 'http://127.0.0.1:18081';
+export type AIProviderName = 'local' | 'nvidia' | 'gemini' | 'custom';
 
 export interface AIProviderConfig {
   provider: AIProviderName;
   baseURL: string;
-  apiKey: string;
+  apiKey?: string;
   model: string;
   /** Tried in order when the main model is overloaded or unavailable. */
   fallbackModels?: string[];
 }
 
-const DEFAULTS: Record<Exclude<AIProviderName, 'custom'>, { baseURL: string; model: string }> = {
+const DEFAULTS: Record<Exclude<AIProviderName, 'custom' | 'local'>, { baseURL: string; model: string }> = {
   nvidia: {
     baseURL: 'https://integrate.api.nvidia.com/v1',
     model: 'meta/llama-3.1-70b-instruct',
@@ -40,7 +23,7 @@ const DEFAULTS: Record<Exclude<AIProviderName, 'custom'>, { baseURL: string; mod
 };
 
 /** Backup models used when the main one is overloaded (HTTP 429/5xx). */
-const FALLBACKS: Record<Exclude<AIProviderName, 'custom'>, string[]> = {
+const FALLBACKS: Record<Exclude<AIProviderName, 'custom' | 'local'>, string[]> = {
   nvidia: ['meta/llama-3.1-8b-instruct'],
   gemini: ['gemini-3.6-flash'],
 };
@@ -55,28 +38,16 @@ function clean(value: string | undefined): string {
   return v;
 }
 
-/**
- * Resolve which AI provider to use from environment variables.
- * Returns null when no API key is configured, so callers can show a clear setup message.
- */
 export function getAIConfig(): AIProviderConfig | null {
-  const requested = clean(process.env.AI_PROVIDER).toLowerCase() as AIProviderName | '';
+  const provider = process.env.AI_PROVIDER?.trim().toLowerCase() || 'local';
+  if (provider === 'local') {
+    return { provider, baseURL: LOCAL_AI_URL + '/v1', model: 'qwen' };
+  }
   const nvidiaKey = clean(process.env.NVIDIA_API_KEY);
   const geminiKey = clean(process.env.GEMINI_API_KEY);
   const customKey = clean(process.env.AI_API_KEY);
   const customBase = clean(process.env.AI_BASE_URL);
   const modelOverride = clean(process.env.AI_MODEL);
-
-  let provider: AIProviderName | null = null;
-  if (requested === 'nvidia' || requested === 'gemini' || requested === 'custom') {
-    provider = requested;
-  } else if (nvidiaKey) {
-    provider = 'nvidia';
-  } else if (geminiKey) {
-    provider = 'gemini';
-  } else if (customKey && customBase) {
-    provider = 'custom';
-  }
 
   if (provider === 'nvidia' && nvidiaKey) {
     return { provider, apiKey: nvidiaKey, baseURL: DEFAULTS.nvidia.baseURL, model: modelOverride || DEFAULTS.nvidia.model, fallbackModels: modelOverride ? [] : FALLBACKS.nvidia };
@@ -97,19 +68,20 @@ export interface ChatMessage {
 
 export class AIProviderError extends Error {
   status: number;
-  /** Raw provider response (truncated). Only exposed to the browser in development. */
-  detail?: string;
 
-  constructor(message: string, status: number, detail?: string) {
+  constructor(message: string, status: number) {
     super(message);
     this.name = 'AIProviderError';
     this.status = status;
-    this.detail = detail;
   }
 }
 
 /** Map an upstream HTTP failure to a message that is safe and useful to show the user. */
 function describeUpstreamError(status: number, provider: AIProviderName): string {
+  if (provider === 'local') {
+    if (status === 400) return 'The local model could not process this request. Try a shorter question.';
+    return 'Local AI is unavailable. Check Docker and run npm run ai:start.';
+  }
   const keyName = provider === 'gemini' ? 'GEMINI_API_KEY' : provider === 'nvidia' ? 'NVIDIA_API_KEY' : 'AI_API_KEY';
   if (status === 401 || status === 403) return `The AI provider rejected the API key. Check ${keyName} in .env.local.`;
   if (status === 404) return 'The configured AI model was not found. Check AI_MODEL in .env.local.';
@@ -127,6 +99,7 @@ export async function streamChatCompletion(
   messages: ChatMessage[],
   options: { temperature?: number; maxTokens?: number; signal?: AbortSignal } = {}
 ): Promise<ReadableStream<Uint8Array>> {
+  const local = config.provider === 'local';
   const models = [config.model, ...(config.fallbackModels ?? [])];
   let upstream: Response | null = null;
   let lastError: AIProviderError | null = null;
@@ -137,23 +110,25 @@ export async function streamChatCompletion(
 
     // Abort only if response headers don't arrive in time; once streaming starts, the timer is cleared.
     const connect = new AbortController();
-    const timer = setTimeout(() => connect.abort(), CONNECT_TIMEOUT_MS);
+    const timer = setTimeout(() => connect.abort(), local ? 85_000 : CONNECT_TIMEOUT_MS);
     const signal = options.signal ? AbortSignal.any([options.signal, connect.signal]) : connect.signal;
 
     let res: Response;
     try {
       res = await fetch(`${config.baseURL}/chat/completions`, {
         method: 'POST',
+        redirect: 'error',
+        cache: 'no-store',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${config.apiKey}`,
+          ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
         },
         body: JSON.stringify({
           model: models[i],
           messages,
           stream: true,
-          temperature: options.temperature ?? 0.4,
-          max_tokens: options.maxTokens ?? 4096,
+          temperature: options.temperature ?? (local ? 0.1 : 0.4),
+          max_tokens: options.maxTokens ?? (local ? 320 : 4096),
           // Gemini 3 models always "think" first; keep it light so the token budget goes to the answer.
           ...(config.provider === 'gemini' ? { reasoning_effort: 'low' } : {}),
         }),
@@ -162,6 +137,7 @@ export async function streamChatCompletion(
     } catch {
       clearTimeout(timer);
       if (options.signal?.aborted) throw new AIProviderError('Request cancelled.', 499);
+      if (local) throw new AIProviderError(describeUpstreamError(503, 'local'), 503);
       lastError = connect.signal.aborted
         ? new AIProviderError('The AI provider took too long to respond. Please try again.', 504)
         : new AIProviderError('Could not reach the AI provider. Check your internet connection.', 502);
@@ -174,10 +150,8 @@ export async function streamChatCompletion(
       break;
     }
 
-    // Log the provider's detail on the server; the route only forwards it to the browser in development.
-    const detail = await res.text().catch(() => '');
-    console.error(`[ai] ${config.provider}/${models[i]} HTTP ${res.status}: ${detail.slice(0, 500)}`);
-    lastError = new AIProviderError(describeUpstreamError(res.status, config.provider), res.status, detail.slice(0, 500));
+    await res.body?.cancel().catch(() => {});
+    lastError = new AIProviderError(describeUpstreamError(res.status, config.provider), res.status);
 
     // Only overloads and outages are worth retrying on another model; bad keys and bad requests are not.
     if (!(res.status === 429 || res.status >= 500)) break;
@@ -196,11 +170,8 @@ export async function streamChatCompletion(
     async pull(controller) {
       while (true) {
         const { done, value } = await reader.read();
-        if (done) {
-          controller.close();
-          return;
-        }
-        buffer += decoder.decode(value, { stream: true });
+        buffer += decoder.decode(value, { stream: !done });
+        if (done) buffer += '\n';
         const lines = buffer.split('\n');
         buffer = lines.pop() ?? '';
 
@@ -230,6 +201,10 @@ export async function streamChatCompletion(
           } catch {
             // Ignore keep-alive comments and partial frames
           }
+        }
+        if (done) {
+          controller.close();
+          return;
         }
         if (emitted) return;
       }

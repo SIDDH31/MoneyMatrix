@@ -1,17 +1,12 @@
 import Link from 'next/link';
-import { Activity } from 'lucide-react';
+import { Brand } from './brand';
 
 export function Footer() {
   return (
     <footer className="border-t bg-muted/40 py-12 md:py-16">
       <div className="container grid grid-cols-1 md:grid-cols-4 gap-8">
         <div className="space-y-4">
-          <Link href="/" className="flex items-center space-x-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary">
-              <Activity className="h-4 w-4 text-primary-foreground" />
-            </div>
-            <span className="font-bold tracking-tight">MoneyMatrix</span>
-          </Link>
+          <Brand/>
           <p className="text-sm text-muted-foreground leading-relaxed">
             AI-powered personal finance and investment management designed for the modern generation.
           </p>
@@ -50,7 +45,7 @@ export function Footer() {
       
       <div className="container mt-12 pt-8 border-t flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
         <p>© {new Date().getFullYear()} MoneyMatrix. All rights reserved.</p>
-        <p>Built with precision.</p>
+        <p><Link href="/effects">Explore the Motion Lab ↗</Link></p>
       </div>
     </footer>
   );

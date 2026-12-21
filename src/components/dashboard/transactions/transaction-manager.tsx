@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { addTransaction, deleteTransaction } from '@/actions/transactions';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@/lib/transaction-categories';
-import { formatCurrency } from '@/lib/financial-engine';
+import { formatCurrency, normalizeMoneyFields } from '@/lib/financial-engine';
 import { useCurrency } from '@/components/providers/currency-provider';
 import { cn } from '@/lib/utils';
 
@@ -43,6 +43,7 @@ function AddTransactionDialog() {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
     formData.set('type', type);
+    normalizeMoneyFields(formData,currency,['amount']);
     setError('');
     startTransition(async () => {
       const result = await addTransaction(formData);
@@ -137,25 +138,18 @@ function AddTransactionDialog() {
   );
 }
 
-export function TransactionManager({ transactions }: { transactions: TransactionRow[] }) {
+export function TransactionManager({ transactions, actual, topCategories, monthName }: {
+  transactions: TransactionRow[];
+  actual: { Income: number; Expenses: number };
+  topCategories: [string, number][];
+  monthName: string;
+}) {
   const { currency } = useCurrency();
   const [filter, setFilter] = useState<Filter>('ALL');
   const [pending, startTransition] = useTransition();
 
-  const now = new Date();
-  const thisMonth = transactions.filter((t) => {
-    const d = new Date(t.date);
-    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-  });
-  const income = thisMonth.filter((t) => t.type === 'INCOME').reduce((s, t) => s + t.amount, 0);
-  const expenses = thisMonth.filter((t) => t.type === 'EXPENSE').reduce((s, t) => s + t.amount, 0);
-
-  const categoryTotals = new Map<string, number>();
-  for (const t of thisMonth) if (t.type === 'EXPENSE') categoryTotals.set(t.category, (categoryTotals.get(t.category) ?? 0) + t.amount);
-  const topCategories = [...categoryTotals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
-
-  const visible = filter === 'ALL' ? transactions : transactions.filter((t) => t.type === filter);
-  const monthName = now.toLocaleDateString('en-IN', { month: 'long' });
+  const { Income: income, Expenses: expenses } = actual;
+  const visible = filter === 'ALL' ? transactions : transactions.filter(t => t.type === filter);
 
   const remove = (t: TransactionRow) => {
     if (!window.confirm(`Delete this ${t.type === 'INCOME' ? 'income' : 'expense'} of ${formatCurrency(t.amount, currency)}?`)) return;
@@ -196,7 +190,7 @@ export function TransactionManager({ transactions }: { transactions: Transaction
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
             <div>
               <CardTitle>History</CardTitle>
-              <CardDescription>Last 90 days</CardDescription>
+              <CardDescription>Last 90 days{transactions.length === 500 && ' · Latest 500 entries'}</CardDescription>
             </div>
             <div className="flex gap-1" role="tablist" aria-label="Filter transactions">
               {(['ALL', 'INCOME', 'EXPENSE'] as const).map((f) => (
@@ -237,7 +231,7 @@ export function TransactionManager({ transactions }: { transactions: Transaction
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium truncate">{t.description || t.category}</p>
                       <p className="text-xs text-muted-foreground">
-                        {t.category} · {new Date(t.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                        {t.category} · {new Date(t.date).toLocaleDateString('en-IN', { timeZone: 'UTC', day: 'numeric', month: 'short' })}
                       </p>
                     </div>
                     <p className={cn('text-sm font-semibold tabular-nums', t.type === 'INCOME' ? 'text-emerald-600 dark:text-emerald-400' : '')}>

@@ -19,8 +19,10 @@ export default function PrivacyPage() {
       <p>MoneyMatrix does not connect to your bank and never asks for bank, card or UPI credentials.</p>
       <h2>The AI Financial Advisor</h2>
       <p>
-        When you send a message to the AI Advisor, your question and a summary of your financial figures are sent to the
-        configured AI provider (Google Gemini or NVIDIA) to generate the answer. Chats are not saved by MoneyMatrix. Don&apos;t
+        By default, the advisor processes your question, recent messages and a summary of your finances on the
+        computer running MoneyMatrix. The summary includes goal names and budget categories. Local mode does
+        not switch to a cloud provider if the model is offline. If an administrator explicitly selects an external
+        provider, it receives this information instead. MoneyMatrix does not save chats. Don&apos;t
         include sensitive details such as account numbers in your messages.
       </p>
       <h2>Market news</h2>

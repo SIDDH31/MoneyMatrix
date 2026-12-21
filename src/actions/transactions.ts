@@ -18,10 +18,10 @@ const transactionSchema = z
     description: z.string().trim().max(120).optional(),
     date: z
       .string()
-      .min(1, 'Pick a date')
-      .transform((v) => new Date(v))
-      .refine((d) => !Number.isNaN(d.getTime()), 'Invalid date')
-      .refine((d) => d.getTime() <= Date.now() + 24 * 60 * 60 * 1000, "Date can't be in the future"),
+      .date('Invalid date')
+      // Allow today in local time zones up to UTC+14.
+      .refine((v) => v <= new Date(Date.now() + 14 * 3600000).toISOString().slice(0, 10), "Date can't be in the future")
+      .transform((v) => new Date(v)),
   })
   .refine(
     (t) => ((t.type === 'INCOME' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES) as readonly string[]).includes(t.category),
@@ -46,6 +46,8 @@ export async function addTransaction(formData: FormData): Promise<Result> {
     await connectDB();
     await Transaction.create({ userId, ...parsed.data });
     revalidatePath('/dashboard/transactions');
+    revalidatePath('/dashboard');
+    revalidatePath('/student');
     return { success: true };
   } catch (error) {
     console.error('addTransaction failed:', error);
@@ -64,6 +66,8 @@ export async function deleteTransaction(transactionId: string): Promise<Result> 
     const res = await Transaction.deleteOne({ _id: transactionId, userId });
     if (res.deletedCount === 0) return { error: 'Transaction not found.' };
     revalidatePath('/dashboard/transactions');
+    revalidatePath('/dashboard');
+    revalidatePath('/student');
     return { success: true };
   } catch (error) {
     console.error('deleteTransaction failed:', error);

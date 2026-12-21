@@ -1,6 +1,8 @@
+import { cashHistory } from '@/lib/cash-history';
+import { Suspense } from 'react';
 import { auth } from '@/lib/auth';
 import { connectDB } from '@/lib/mongoose';
-import { Profile, BankAccount, Asset, Liability, FinancialGoal, Budget, RiskProfile, AIInsight } from '@/lib/models';
+import { Profile, BankAccount, Asset, Liability, FinancialGoal, Budget, AIInsight } from '@/lib/models';
 import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
 
@@ -16,11 +18,7 @@ import { NewsFeed } from '@/components/dashboard/news/news-feed';
 import { getLatestNews } from '@/lib/news';
 import Link from 'next/link';
 
-import {
-  calculateHealthScore,
-  calculateTotalExpenses,
-  calculateSavingsRate,
-} from '@/lib/financial-engine';
+import { summarizePlan } from '@/lib/financial-engine/summary';
 import mongoose from 'mongoose';
 
 export const metadata: Metadata = {
@@ -37,7 +35,7 @@ export default async function DashboardPage() {
   await connectDB();
 
   // Fetch all data in parallel
-  const [profile, bankAccounts, assets, liabilities, goals, budgets, riskProfile, aiInsights] =
+  const [profile, bankAccounts, assets, liabilities, goals, budgets, months, aiInsights] =
     await Promise.all([
       Profile.findOne({ userId }).lean(),
       BankAccount.find({ userId, isActive: true }).lean(),
@@ -45,7 +43,7 @@ export default async function DashboardPage() {
       Liability.find({ userId }).lean(),
       FinancialGoal.find({ userId }).sort({ createdAt: -1 }).lean(),
       Budget.find({ userId, isActive: true }).lean(),
-      RiskProfile.findOne({ userId }).lean(),
+      cashHistory(userId),
       AIInsight.find({ userId }).sort({ createdAt: -1 }).limit(5).lean(),
     ]);
 
@@ -55,14 +53,14 @@ export default async function DashboardPage() {
   }
 
   // Fetch user name separately (Auth.js stores in 'users' collection)
+  if (profile.studentMode) redirect('/student');
   const db = mongoose.connection.db;
   let userName: string | null = null;
   if (db) {
     try {
-      const userDoc = await db.collection('users').findOne(
-        { _id: new mongoose.Types.ObjectId(userId) },
-        { projection: { name: 1 } }
-      );
+      const userDoc = await db
+        .collection('users')
+        .findOne({ _id: new mongoose.Types.ObjectId(userId) }, { projection: { name: 1 } });
       userName = (userDoc?.name as string) ?? null;
     } catch {
       // userId may not be an ObjectId in some adapter versions
@@ -70,37 +68,11 @@ export default async function DashboardPage() {
   }
 
   // ─── Compute derived values ───────────────────────────
-  const totalBankBalance = bankAccounts.reduce((sum, a) => sum + a.balance, 0);
-  const totalInvestments = assets
-    .filter((a) => a.category === 'INVESTMENT')
-    .reduce((sum, a) => sum + a.value, 0);
-  const totalSavings = assets
-    .filter((a) => a.category === 'CASH_EQUIVALENT')
-    .reduce((sum, a) => sum + a.value, 0);
-  const totalOtherAssets = assets
-    .filter((a) => !['INVESTMENT', 'CASH_EQUIVALENT'].includes(a.category))
-    .reduce((sum, a) => sum + a.value, 0);
-  const totalAssetValue = totalBankBalance + assets.reduce((sum, a) => sum + a.value, 0);
-  const totalLiabilityValue = liabilities.reduce((sum, l) => sum + l.amount, 0);
-
-  const monthlyIncome = (profile.monthlyIncome ?? 0) + (profile.additionalIncome ?? 0);
-  const monthlyExpenses = calculateTotalExpenses(budgets);
-  const savingsRate = calculateSavingsRate(monthlyIncome, monthlyExpenses);
-  const monthlySavingCapacity = Math.max(0, monthlyIncome - monthlyExpenses);
-
-  // ─── Health score ─────────────────────────────────────
-  const healthScore = calculateHealthScore({
-    monthlyIncome,
-    monthlyExpenses,
-    totalSavings: totalSavings + totalBankBalance,
-    totalLiabilities: totalLiabilityValue,
-    hasInvestments: totalInvestments > 0,
-    investmentCount: assets.filter((a) => a.category === 'INVESTMENT').length,
-    goals: goals.map((g) => ({
-      currentAmount: g.currentAmount,
-      targetAmount: g.targetAmount,
-    })),
-  });
+  const {
+    totalBankBalance, totalInvestments, totalSavings, totalOtherAssets, totalAssetValue,
+    totalLiabilityValue, monthlyIncome, monthlyExpenses, savingsRate, monthlySavingCapacity,
+    healthScore,
+  } = summarizePlan({ profile, bankAccounts, assets, liabilities, goals, budgets });
 
   // ─── Budget breakdown for charts ──────────────────────
   const budgetBreakdown = budgets.map((b) => ({
@@ -125,16 +97,22 @@ export default async function DashboardPage() {
     createdAt: (i.createdAt ? new Date(i.createdAt) : new Date()).toISOString(),
   }));
 
-  // Cached for 15 minutes; an empty result just hides the card
-  const news = await getLatestNews({ limit: 5 });
-
   return (
     <div className="space-y-6">
       {/* Header */}
       <DashboardHeader userName={userName} />
 
-      {/* Overview Cards */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-medium">This month</h2>
+        <Link
+          className="text-sm text-primary hover:underline font-medium"
+          href="/dashboard/transactions"
+        >
+          Manage transactions →
+        </Link>
+      </div>
       <OverviewCards
+        actual={months[11]}
         totalAssets={totalAssetValue}
         totalLiabilities={totalLiabilityValue}
         monthlyIncome={monthlyIncome}
@@ -151,10 +129,7 @@ export default async function DashboardPage() {
           savings={totalSavings}
           otherAssets={totalOtherAssets}
         />
-        <CashFlowChart
-          monthlyIncome={monthlyIncome}
-          monthlyExpenses={monthlyExpenses}
-        />
+        <CashFlowChart months={months} />
       </div>
 
       {/* Analysis Row */}
@@ -165,7 +140,10 @@ export default async function DashboardPage() {
 
       {/* Goals & Insights Row */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <GoalsSection goals={serializedGoals as Parameters<typeof GoalsSection>[0]['goals']} monthlySavingCapacity={monthlySavingCapacity} />
+        <GoalsSection
+          goals={serializedGoals as Parameters<typeof GoalsSection>[0]['goals']}
+          monthlySavingCapacity={monthlySavingCapacity}
+        />
         <AIInsights
           dbInsights={serializedAiInsights as Parameters<typeof AIInsights>[0]['dbInsights']}
           financialContext={{
@@ -180,15 +158,24 @@ export default async function DashboardPage() {
       </div>
 
       {/* Market headlines */}
-      {news.items.length > 0 && (
-        <section className="rounded-xl border bg-card/70 backdrop-blur-md px-5 pt-5">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Market headlines</h2>
-            <Link href="/dashboard/news" className="text-sm font-medium text-primary hover:underline">See all</Link>
-          </div>
-          <NewsFeed items={news.items} compact />
-        </section>
-      )}
+      <Suspense fallback={<div className="h-32 bg-muted rounded-xl animate-pulse" />}>
+        <Headlines />
+      </Suspense>
     </div>
+  );
+}
+async function Headlines() {
+  const news = await getLatestNews({ limit: 5 });
+  if (!news.items.length) return null;
+  return (
+    <section className="rounded-2xl border bg-card px-5 pt-5">
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold">Market headlines</h2>
+        <Link href="/dashboard/news" className="text-sm font-medium text-primary hover:underline">
+          See all
+        </Link>
+      </div>
+      <NewsFeed fetchedAt={news.fetchedAt} items={news.items} compact />
+    </section>
   );
 }

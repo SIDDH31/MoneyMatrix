@@ -28,6 +28,7 @@ describe('Loan Calculations', () => {
       const { emi, totalInterest, totalPayment, schedule } = generateAmortizationSchedule(100000, 10, 12);
       
       expect(emi).toBeCloseTo(8791.59, 2);
+      expect(totalInterest).toBeCloseTo(totalPayment - 100000, 2);
       expect(schedule).toHaveLength(12);
       
       // Total payment should be EMI * 12

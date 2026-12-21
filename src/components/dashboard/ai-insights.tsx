@@ -1,14 +1,5 @@
 import { Lightbulb, TrendingUp, PiggyBank, AlertTriangle, BookOpen, Target } from 'lucide-react';
 
-/**
- * AI Insights Section
- * 
- * Falls back to structured mock insights when no AI API is configured
- * or when no DB insights exist. Mock insights are derived deterministically
- * from the user's financial data.
- */
-
-// Types matching the Prisma AIInsight model
 interface AIInsight {
   id: string;
   type: string;
@@ -31,28 +22,28 @@ interface AIInsightsProps {
 }
 
 // ─────────────────────────────────────────────────────────
-// Mock Insight Generator (deterministic, no LLM)
+// Plan insights (deterministic, no LLM)
 // ─────────────────────────────────────────────────────────
-function generateMockInsights(ctx: AIInsightsProps['financialContext']): AIInsight[] {
+function planInsights(ctx: AIInsightsProps['financialContext']): AIInsight[] {
   const insights: AIInsight[] = [];
   const now = new Date();
 
   // Savings rate insight
-  if (ctx.savingsRate < 10) {
+  if (ctx.monthlyIncome > 0 && ctx.monthlyExpenses > 0 && ctx.savingsRate < 10) {
     insights.push({
-      id: 'mock-savings-low',
+      id: 'plan-savings-low',
       type: 'SAVINGS_TIP',
       title: 'Boost Your Savings',
-      content: `Your savings rate is ${ctx.savingsRate}%. Financial experts recommend saving at least 20% of income. Consider automating a monthly transfer to a savings account.`,
+      content: `Your monthly plan leaves ${ctx.savingsRate}% for savings. Review the largest budget categories in Settings.`,
       isRead: false,
       createdAt: now,
     });
-  } else if (ctx.savingsRate >= 20) {
+  } else if (ctx.monthlyExpenses > 0 && ctx.savingsRate >= 20) {
     insights.push({
-      id: 'mock-savings-great',
+      id: 'plan-savings-great',
       type: 'SAVINGS_TIP',
       title: 'Great Savings Habits! 🎉',
-      content: `You're saving ${ctx.savingsRate}% of your income — that's above the recommended 20%. Consider channeling the extra into investments for compound growth.`,
+      content: `Your monthly plan leaves ${ctx.savingsRate}% for savings. Compare this with your recorded cash flow.`,
       isRead: false,
       createdAt: now,
     });
@@ -63,9 +54,9 @@ function generateMockInsights(ctx: AIInsightsProps['financialContext']): AIInsig
     const debtToIncome = ctx.totalLiabilities / (ctx.monthlyIncome * 12);
     if (debtToIncome > 0.5) {
       insights.push({
-        id: 'mock-debt-high',
+        id: 'plan-debt-high',
         type: 'BUDGET_ALERT',
-        title: 'High Debt-to-Income Ratio',
+        title: 'Debt vs. planned income',
         content: `Your total debt is ${Math.round(debtToIncome * 100)}% of annual income. Consider the avalanche method (paying high-interest debt first) to reduce your burden faster.`,
         isRead: false,
         createdAt: now,
@@ -76,10 +67,10 @@ function generateMockInsights(ctx: AIInsightsProps['financialContext']): AIInsig
   // Investment insight
   if (!ctx.hasInvestments) {
     insights.push({
-      id: 'mock-invest',
+      id: 'plan-invest',
       type: 'INVESTMENT_SUGGESTION',
       title: 'Start Your Investment Journey',
-      content: 'You haven\'t started investing yet. Even ₹500/month in a SIP (Systematic Investment Plan) can grow significantly over time through compound interest.',
+      content: 'No investments are recorded. Add an existing holding in Investments to track its value.',
       isRead: false,
       createdAt: now,
     });
@@ -88,10 +79,10 @@ function generateMockInsights(ctx: AIInsightsProps['financialContext']): AIInsig
   // Goal insight
   if (ctx.goalCount === 0) {
     insights.push({
-      id: 'mock-goals',
+      id: 'plan-goals',
       type: 'GOAL_PROGRESS',
       title: 'Set Financial Goals',
-      content: 'Setting specific, measurable financial goals increases your chances of achieving them by 42%. Start with an emergency fund covering 3-6 months of expenses.',
+      content: 'Choose a target amount and a date in Goals to see how much you need to save.',
       isRead: false,
       createdAt: now,
     });
@@ -99,7 +90,7 @@ function generateMockInsights(ctx: AIInsightsProps['financialContext']): AIInsig
 
   // Educational insight (always show one)
   insights.push({
-    id: 'mock-edu',
+    id: 'plan-edu',
     type: 'EDUCATIONAL',
     title: 'The 50/30/20 Rule',
     content: 'A popular budgeting framework: allocate 50% of income to needs, 30% to wants, and 20% to savings and debt repayment. It\'s a great starting point for budget planning.',
@@ -137,19 +128,19 @@ function getInsightBg(type: string) {
 }
 
 export function AIInsights({ dbInsights, financialContext }: AIInsightsProps) {
-  // Use DB insights if available, otherwise fall back to mock
-  const insights = dbInsights.length > 0 ? dbInsights : generateMockInsights(financialContext);
+  // Use DB insights if available, otherwise show calculated plan insights
+  const insights = dbInsights.length > 0 ? dbInsights : planInsights(financialContext);
 
   return (
     <div className="border rounded-xl bg-card p-6">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Lightbulb className="h-5 w-5 text-yellow-500" />
-          <h3 className="text-base font-medium">AI Insights</h3>
+          <h3 className="text-base font-medium">Plan insights</h3>
         </div>
         {dbInsights.length === 0 && (
           <span className="text-[10px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-medium">
-            Smart Suggestions
+            Based on your plan
           </span>
         )}
       </div>

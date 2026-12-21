@@ -13,7 +13,7 @@ export const revalidate = 900;
 
 export default function Home() {
   return (
-    <div className="flex min-h-screen flex-col bg-background selection:bg-primary/20">
+    <div className="marketing flex min-h-screen flex-col bg-background selection:bg-primary/20">
       <Navbar />
       
       <main className="flex-1">
@@ -30,4 +30,3 @@ export default function Home() {
     </div>
   );
 }
-

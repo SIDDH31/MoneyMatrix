@@ -10,18 +10,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import Link from 'next/link';
 import { Activity } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-export function RegisterForm() {
+export function RegisterForm({student=false}:{student?:boolean}) {
   const [error, setError] = useState<string | undefined>('');
   const [success, setSuccess] = useState<string | undefined>('');
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
   const form = useForm<z.infer<typeof registerSchema>>({
-    // @ts-ignore
     resolver: zodResolver(registerSchema),
     defaultValues: {
       name: '',
@@ -34,12 +33,12 @@ export function RegisterForm() {
     setError('');
     setSuccess('');
     
-    startTransition(() => {
-      registerUser(values).then((data) => {
+    startTransition(async () => {
+      await registerUser(values).then((data) => {
         if (data.error) setError(data.error);
         if (data.success) {
           setSuccess(data.success);
-          setTimeout(() => router.push('/login'), 2000);
+          router.push(student?'/login?mode=student':'/login');
         }
       });
     });
@@ -48,11 +47,6 @@ export function RegisterForm() {
   return (
     <Card className="w-full max-w-md mx-auto shadow-lg border-border">
       <CardHeader className="space-y-2 text-center">
-        <div className="flex justify-center mb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
-            <Activity className="h-6 w-6 text-primary-foreground" />
-          </div>
-        </div>
         <CardTitle className="text-2xl font-bold tracking-tight">Create an account</CardTitle>
         <CardDescription>
           Start your financial journey with MoneyMatrix
@@ -63,10 +57,9 @@ export function RegisterForm() {
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <div className="space-y-4">
               <FormField
-                // @ts-ignore
                 control={form.control}
                 name="name"
-                render={({ field }: any) => (
+                render={({ field }) => (
                   <FormItem>
                     <FormLabel>Name</FormLabel>
                     <FormControl>
@@ -74,6 +67,7 @@ export function RegisterForm() {
                         {...field}
                         disabled={isPending}
                         placeholder="John Doe"
+                        autoComplete="name"
                       />
                     </FormControl>
                     <FormMessage />
@@ -81,10 +75,9 @@ export function RegisterForm() {
                 )}
               />
               <FormField
-                // @ts-ignore
                 control={form.control}
                 name="email"
-                render={({ field }: any) => (
+                render={({ field }) => (
                   <FormItem>
                     <FormLabel>Email</FormLabel>
                     <FormControl>
@@ -92,6 +85,7 @@ export function RegisterForm() {
                         {...field}
                         disabled={isPending}
                         placeholder="john.doe@example.com"
+                        autoComplete="email"
                         type="email"
                       />
                     </FormControl>
@@ -100,10 +94,9 @@ export function RegisterForm() {
                 )}
               />
               <FormField
-                // @ts-ignore
                 control={form.control}
                 name="password"
-                render={({ field }: any) => (
+                render={({ field }) => (
                   <FormItem>
                     <FormLabel>Password</FormLabel>
                     <FormControl>
@@ -111,6 +104,7 @@ export function RegisterForm() {
                         {...field}
                         disabled={isPending}
                         placeholder="******"
+                        autoComplete="new-password"
                         type="password"
                       />
                     </FormControl>
@@ -121,7 +115,7 @@ export function RegisterForm() {
             </div>
             
             {error && (
-              <div className="bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 border border-red-500/50 text-sm p-3 rounded-md flex items-center gap-x-2">
+              <div role="alert" className="bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 border border-red-500/50 text-sm p-3 rounded-md flex items-center gap-x-2">
                 <Activity className="h-4 w-4" />
                 {error}
               </div>
@@ -142,7 +136,7 @@ export function RegisterForm() {
       <CardFooter className="flex flex-col space-y-4 text-center">
         <div className="text-sm text-muted-foreground">
           Already have an account?{' '}
-          <Link href="/login" className="text-primary hover:underline">
+          <Link href={student ? '/login?mode=student' : '/login'} className="text-primary hover:underline">
             Log in
           </Link>
         </div>

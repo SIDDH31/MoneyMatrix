@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PiggyBank, ReceiptText, ArrowUpCircle, Percent } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { recordedSavingsRate } from '@/lib/financial-engine/summary';
 import { useCurrency } from '@/components/providers/currency-provider';
 import { formatCurrency } from '@/lib/financial-engine';
 import { motion } from 'motion/react';
@@ -11,10 +11,10 @@ interface StudentOverviewProps {
   monthlyIncome: number;
   monthlyExpenses: number;
   totalSavings: number;
-  savingsRate: number;
+  actual: { Income: number; Expenses: number };
 }
 
-export function StudentOverview({ monthlyIncome, monthlyExpenses, totalSavings, savingsRate }: StudentOverviewProps) {
+export function StudentOverview({ monthlyIncome, monthlyExpenses, totalSavings, actual }: StudentOverviewProps) {
   const { currency } = useCurrency();
 
   return (
@@ -26,27 +26,27 @@ export function StudentOverview({ monthlyIncome, monthlyExpenses, totalSavings, 
     >
       <Card className="glass-card bg-card/70 backdrop-blur-md border-border/50">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Monthly Allowance/Income</CardTitle>
+          <CardTitle className="text-sm font-medium">Income this month</CardTitle>
           <ArrowUpCircle className="h-4 w-4 text-emerald-500" />
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">
-            {formatCurrency(monthlyIncome, currency)}
+            {formatCurrency(actual.Income, currency)}
           </div>
-          <p className="text-xs text-muted-foreground mt-1">Total incoming cash</p>
+          <p className="text-xs text-muted-foreground mt-1">Planned {formatCurrency(monthlyIncome, currency)}</p>
         </CardContent>
       </Card>
 
       <Card className="glass-card bg-card/70 backdrop-blur-md border-border/50">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Monthly Expenses</CardTitle>
+          <CardTitle className="text-sm font-medium">Spent this month</CardTitle>
           <ReceiptText className="h-4 w-4 text-destructive" />
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">
-            {formatCurrency(monthlyExpenses, currency)}
+            {formatCurrency(actual.Expenses, currency)}
           </div>
-          <p className="text-xs text-muted-foreground mt-1">Total outgoing cash</p>
+          <p className="text-xs text-muted-foreground mt-1">Budget {formatCurrency(monthlyExpenses, currency)}</p>
         </CardContent>
       </Card>
 
@@ -65,17 +65,14 @@ export function StudentOverview({ monthlyIncome, monthlyExpenses, totalSavings, 
 
       <Card className="glass-card bg-card/70 backdrop-blur-md border-border/50">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Savings Rate</CardTitle>
+          <CardTitle className="text-sm font-medium">Savings rate this month</CardTitle>
           <Percent className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className={cn(
-            "text-2xl font-bold", 
-            savingsRate >= 20 ? "text-emerald-500" : savingsRate > 0 ? "text-yellow-500" : "text-destructive"
-          )}>
-            {savingsRate.toFixed(1)}%
+          <div className="text-2xl font-bold">
+            {recordedSavingsRate(actual.Income, actual.Expenses) ?? '—'}
           </div>
-          <p className="text-xs text-muted-foreground mt-1">Target: &gt; 20%</p>
+          <p className="text-xs text-muted-foreground mt-1">Net {formatCurrency(actual.Income - actual.Expenses, currency)}</p>
         </CardContent>
       </Card>
     </motion.div>

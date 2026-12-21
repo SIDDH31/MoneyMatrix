@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { calculateRequiredMonthlyContribution, calculateMonthsRemaining } from '@/lib/financial-engine';
 import { Target, TrendingUp, ShieldAlert, Zap } from 'lucide-react';
-import { cn } from '@/lib/utils';
+
 
 import { useCurrency } from '@/components/providers/currency-provider';
 import { formatCurrency } from '@/lib/financial-engine';
@@ -16,6 +16,7 @@ interface GoalShape {
   name: string;
   targetAmount: number;
   currentAmount: number;
+  status?: string;
   deadline?: string | Date | null;
 }
 
@@ -25,7 +26,7 @@ interface GoalInvestmentPlannerProps {
 
 export function GoalInvestmentPlanner({ goals }: GoalInvestmentPlannerProps) {
   const { currency } = useCurrency();
-  const activeGoals = goals.filter(g => g.currentAmount < g.targetAmount);
+  const activeGoals = goals.filter(g => g.status === "ACTIVE" && g.currentAmount < g.targetAmount);
   const [selectedGoalId, setSelectedGoalId] = useState<string>(activeGoals[0]?.id || '');
 
   if (activeGoals.length === 0) {
@@ -90,7 +91,7 @@ export function GoalInvestmentPlanner({ goals }: GoalInvestmentPlannerProps) {
               <Select
                 items={Object.fromEntries(activeGoals.map((g) => [g.id, g.name]))}
                 value={selectedGoal.id}
-                onValueChange={(val: any) => setSelectedGoalId(val)}
+                onValueChange={(val) => setSelectedGoalId(val ?? "")}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Select a goal" />
@@ -146,7 +147,7 @@ export function GoalInvestmentPlanner({ goals }: GoalInvestmentPlannerProps) {
 
               {/* Moderate */}
               <div className="p-4 border border-primary/30 rounded-xl bg-primary/5 flex flex-col gap-2 relative overflow-hidden">
-                <div className="absolute top-0 right-0 bg-primary text-primary-foreground text-[10px] px-2 py-1 rounded-bl-lg font-medium">Recommended</div>
+                <div className="absolute top-0 right-0 bg-primary text-primary-foreground text-[10px] px-2 py-1 rounded-bl-lg font-medium">Example</div>
                 <div className="flex items-center gap-2 text-primary">
                   <TrendingUp className="w-4 h-4" />
                   <span className="font-medium text-sm">Moderate</span>
@@ -174,7 +175,7 @@ export function GoalInvestmentPlanner({ goals }: GoalInvestmentPlannerProps) {
             </div>
           ) : (
             <div className="p-4 text-center text-destructive bg-destructive/10 rounded-lg">
-              This goal's target date has already passed. Please update the goal timeline to see investment scenarios.
+              This goal&apos;s target date has already passed. Please update the goal timeline to see investment scenarios.
             </div>
           )}
 

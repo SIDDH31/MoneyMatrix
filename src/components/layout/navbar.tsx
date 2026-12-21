@@ -1,30 +1,46 @@
+'use client';
+import { useState } from 'react';
 import Link from 'next/link';
-import { buttonVariants } from '@/components/ui/button';
-import { Activity } from 'lucide-react';
-
+import { Menu, ArrowUpRight } from 'lucide-react';
+import { Sheet, SheetTrigger, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { Brand } from './brand';
+const links = [
+  ['Features', '/#features'],
+  ['AI Advisor', '/#ai'],
+  ['Student Mode', '/#student'],
+  ['Market News', '/#news'],
+  ['Motion Lab', '/effects'],
+];
 export function Navbar() {
+  const [open, setOpen] = useState(false);
+  const items = links.map(([label, url]) => (
+    <Link key={url} href={url} onClick={() => setOpen(false)}>
+      {label}
+    </Link>
+  ));
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container flex h-16 items-center justify-between">
-        <Link href="/" className="flex items-center space-x-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-            <Activity className="h-5 w-5 text-primary-foreground" />
-          </div>
-          <span className="font-bold tracking-tight text-xl">MoneyMatrix</span>
-        </Link>
-        <nav className="hidden md:flex items-center space-x-6 text-sm font-medium">
-          <Link href="/#features" className="transition-colors hover:text-foreground/80 text-foreground/60">Features</Link>
-          <Link href="/#ai" className="transition-colors hover:text-foreground/80 text-foreground/60">AI Advisor</Link>
-          <Link href="/#student" className="transition-colors hover:text-foreground/80 text-foreground/60">Student Mode</Link>
-          <Link href="/#news" className="transition-colors hover:text-foreground/80 text-foreground/60">Market News</Link>
-        </nav>
-        <div className="flex items-center space-x-4">
-          <Link href="/login" className="text-sm font-medium transition-colors hover:text-foreground/80">
-            Log in
+    <header className="mm-nav">
+      <div className="shell">
+        <Brand />
+        <nav aria-label="Main">{items}</nav>
+        <div className="mm-account">
+          <Link href="/login">Log in</Link>
+          <Link className="mm-btn" href="/register">
+            Get started <ArrowUpRight size={16} />
           </Link>
-          <Link href="/register" className={buttonVariants()}>
-            Get Started
-          </Link>
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger className="menu-toggle" aria-label="Open navigation">
+              <Menu />
+            </SheetTrigger>
+            <SheetContent className="p-6">
+              <SheetTitle>MoneyMatrix</SheetTitle>
+              <nav className="flex flex-col gap-6 py-6">
+                {items}
+                <Link href="/login">Log in</Link>
+                <Link href="/register">Get started</Link>
+              </nav>
+            </SheetContent>
+          </Sheet>
         </div>
       </div>
     </header>

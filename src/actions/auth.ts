@@ -1,73 +1,50 @@
 'use server';
 
-import * as z from 'zod';
+import type { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { loginSchema, registerSchema } from '@/lib/validations/auth';
 import { signIn } from '@/lib/auth';
 import { AuthError } from 'next-auth';
-import { connectDB } from '@/lib/mongoose';
-import mongoose from 'mongoose';
+import { createAccount } from '@/lib/mongodb';
 
-export async function loginUser(values: z.infer<typeof loginSchema>) {
-  const validatedFields = loginSchema.safeParse(values);
+const unavailable = process.env.NODE_ENV === 'development'
+  ? 'Cannot reach the account database. Run npm run db:start in a second terminal, then retry.'
+  : 'The account service is temporarily unavailable. Please try again shortly.';
 
-  if (!validatedFields.success) {
-    return { error: 'Invalid fields!' };
-  }
+export async function loginUser(values: z.infer<typeof loginSchema>, student = false) {
+  const validated = loginSchema.safeParse(values);
+  if (!validated.success) return { error: 'Check your email and password.' };
 
-  const { email, password } = validatedFields.data;
-
+  const { email, password } = validated.data;
   try {
     await signIn('credentials', {
       email,
       password,
-      redirectTo: '/dashboard',
+      redirectTo: student ? '/onboarding?mode=student' : '/dashboard',
     });
   } catch (error) {
-    if (error instanceof AuthError) {
-      switch (error.type) {
-        case 'CredentialsSignin':
-          return { error: 'Invalid credentials!' };
-        default:
-          return { error: 'Something went wrong!' };
-      }
-    }
-    throw error;
+    // Next.js uses a thrown redirect for successful sign-in.
+    if (!(error instanceof AuthError)) throw error;
+    if (error.type === 'CredentialsSignin') return { error: 'Incorrect email or password.' };
+    if (error.type === 'CallbackRouteError') return { error: unavailable };
+    return { error: 'Could not sign in. Please try again shortly.' };
   }
 }
 
 export async function registerUser(values: z.infer<typeof registerSchema>) {
-  const validatedFields = registerSchema.safeParse(values);
+  const validated = registerSchema.safeParse(values);
+  if (!validated.success) return { error: 'Check your name, email and password.' };
 
-  if (!validatedFields.success) {
-    return { error: 'Invalid fields!' };
+  const { email, password, name } = validated.data;
+  const cleanEmail = email.toLowerCase();
+  const duplicate = { error: 'Email already in use. Log in with your existing account.' };
+
+  try {
+    await createAccount(name, cleanEmail, await bcrypt.hash(password, 10));
+    return { success: 'Account created. Please log in.' };
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 11000) return duplicate;
+    console.error('Registration failed', error instanceof Error ? error.name : 'Unknown error');
+    return { error: unavailable };
   }
-
-  const { email, password, name } = validatedFields.data;
-  const cleanEmail = email.trim().toLowerCase();
-  const hashedPassword = await bcrypt.hash(password, 10);
-
-  await connectDB();
-  const db = mongoose.connection.db;
-  if (!db) return { error: 'Database unavailable.' };
-
-  const usersCollection = db.collection('users');
-
-  const existingUser = await usersCollection.findOne({
-    $or: [{ email: cleanEmail }, { email: email.trim() }],
-  });
-  if (existingUser) {
-    return { error: 'Email already in use!' };
-  }
-
-  await usersCollection.insertOne({
-    name,
-    email: cleanEmail,
-    password: hashedPassword,
-    emailVerified: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  });
-
-  return { success: 'User created! Please log in.' };
 }

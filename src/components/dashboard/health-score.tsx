@@ -1,7 +1,7 @@
 'use client';
 
-import { HealthScoreResult, HealthFactor } from '@/lib/financial-engine';
-import { Shield, CheckCircle2, AlertTriangle, AlertCircle, XCircle, Info } from 'lucide-react';
+import { HealthScoreResult } from '@/lib/financial-engine';
+import { Shield, CheckCircle2, AlertTriangle, XCircle, Info } from 'lucide-react';
 
 interface HealthScoreDisplayProps {
   result: HealthScoreResult;
@@ -58,7 +58,7 @@ export function HealthScoreDisplay({ result }: HealthScoreDisplayProps) {
     >
       <div className="flex items-center gap-2 mb-6">
         <Shield className="h-5 w-5 text-primary" />
-        <h3 className="text-base font-medium">Financial Health Score</h3>
+        <h3 className="text-base font-medium">Financial health · based on plan</h3>
       </div>
 
       {/* Score Circle */}

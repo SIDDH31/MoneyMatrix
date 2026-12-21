@@ -36,7 +36,7 @@ export function ExpenseAnalysis({ budgets }: ExpenseAnalysisProps) {
         transition={{ duration: 0.5, delay: 0.4 }}
         className="glass-card rounded-xl p-6"
       >
-        <h3 className="text-base font-medium mb-2">Expense Breakdown</h3>
+        <h3 className="text-base font-medium mb-2">Monthly budget</h3>
         <div className="flex items-center justify-center h-48 text-muted-foreground text-sm">
           No expense categories set up yet.
         </div>
@@ -61,9 +61,9 @@ export function ExpenseAnalysis({ budgets }: ExpenseAnalysisProps) {
       className="glass-card rounded-xl p-6"
     >
       <div className="mb-4">
-        <h3 className="text-base font-medium">Expense Breakdown</h3>
+        <h3 className="text-base font-medium">Monthly budget</h3>
         <p className="text-sm text-muted-foreground">
-          Monthly total: {formatCurrency(totalExpenses, currency)}
+          Planned spending: {formatCurrency(totalExpenses, currency)}
         </p>
       </div>
 
@@ -86,7 +86,7 @@ export function ExpenseAnalysis({ budgets }: ExpenseAnalysisProps) {
               ))}
             </Pie>
             <Tooltip
-              formatter={(value: any) => [formatCurrency(value, currency), '']}
+              formatter={(value) => [formatCurrency(Number(value), currency), '']}
               contentStyle={{
                 backgroundColor: 'var(--popover)',
                 border: '1px solid var(--border)',

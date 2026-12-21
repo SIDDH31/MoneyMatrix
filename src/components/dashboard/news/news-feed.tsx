@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Newspaper } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -33,7 +33,14 @@ export function timeAgo(iso: string | null, now = Date.now()): string {
   return days === 1 ? 'yesterday' : `${days} days ago`;
 }
 
-export function NewsFeed({ items, compact = false }: { items: NewsFeedItem[]; compact?: boolean }) {
+export function NewsFeed({ items, fetchedAt, compact = false }: { fetchedAt:string; items: NewsFeedItem[]; compact?: boolean }) {
+  const [now,setNow]=useState(()=>Date.parse(fetchedAt));
+  useEffect(()=>{
+    const refresh=()=>setNow(Date.now());
+    const first=setTimeout(refresh,0);
+    const interval=setInterval(refresh,60_000);
+    return ()=>{clearTimeout(first);clearInterval(interval)};
+  },[]);
   const [filter, setFilter] = useState<FilterId>('all');
   const visible = useMemo(
     () => (filter === 'all' ? items : items.filter((i) => i.category === filter)),
@@ -86,7 +93,7 @@ export function NewsFeed({ items, compact = false }: { items: NewsFeedItem[]; co
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {item.source}
-                  {item.publishedAt && <> · {timeAgo(item.publishedAt)}</>}
+                  {item.publishedAt && <> · {timeAgo(item.publishedAt, now)}</>}
                 </p>
               </div>
               <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />

@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { analyzePortfolio } from '@/lib/financial-engine/portfolio-analytics';
 import { InvestmentOverview } from '@/components/dashboard/investments/investment-overview';
 import { AssetAllocation } from '@/components/dashboard/investments/asset-allocation';
-import { AddAssetModal } from '@/components/dashboard/investments/add-asset-modal';
+import { AddAssetModal, Holdings } from '@/components/dashboard/investments/add-asset-modal';
 import { InvestmentSimulator } from '@/components/dashboard/investments/investment-simulator';
 import { GoalInvestmentPlanner } from '@/components/dashboard/investments/goal-investment-planner';
 
@@ -38,7 +38,8 @@ export default async function InvestmentsPage() {
     currentValue: asset.value,
   }));
 
-  const analytics = analyzePortfolio(portfolioData);
+  const analytics = analyzePortfolio(portfolioData.filter(asset => asset.category === 'INVESTMENT'));
+  const allocation = analyzePortfolio(portfolioData);
 
   // Serialize goals for client components
   const serializedGoals = goals.map((g) => ({
@@ -52,7 +53,7 @@ export default async function InvestmentsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Investments</h1>
           <p className="text-muted-foreground mt-1">
@@ -66,12 +67,13 @@ export default async function InvestmentsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-1">
-          <AssetAllocation analytics={analytics} />
+          <AssetAllocation analytics={allocation} />
         </div>
         <div className="lg:col-span-2">
           <InvestmentSimulator />
         </div>
       </div>
+      <Holdings items={portfolioData} />
       <div className="mt-6">
         <GoalInvestmentPlanner goals={serializedGoals as Parameters<typeof GoalInvestmentPlanner>[0]['goals']} />
       </div>

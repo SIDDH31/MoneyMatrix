@@ -1,46 +1,33 @@
-/**
- * MongoDB Connection Utility
- * Reuses a single connection across requests, handles hot-reload in dev.
- * NEVER import this in client components — server-side only.
- */
+import { connectDB } from './mongoose';
 
-import { MongoClient, ServerApiVersion } from 'mongodb';
+export const emailCollation = { locale: 'en', strength: 2 };
 
-const uri = process.env.MONGODB_URI;
-
-const options = {
-  serverApi: {
-    version: ServerApiVersion.v1,
-    strict: true,
-    deprecationErrors: true,
-  },
-};
-
-declare global {
-  // eslint-disable-next-line no-var
-  var _mongoClientPromise: Promise<MongoClient> | undefined;
+export async function accounts() {
+  const { connection } = await connectDB();
+  if (!connection.db) throw new Error('Database unavailable');
+  return connection.db.collection('users');
 }
 
-let client: MongoClient;
-let clientPromise: Promise<MongoClient>;
-
-if (!uri) {
-  // Provide a deferred rejection instead of throwing at import time
-  clientPromise = Promise.reject(
-    new Error('MONGODB_URI environment variable is not set. Please configure it in your environment or .env file.')
+export async function getUserByEmail(email: string) {
+  const users = await accounts();
+  return users.findOne(
+    { email: email.trim().toLowerCase() },
+    { collation: emailCollation, projection: { email: 1, password: 1, name: 1, image: 1 } },
   );
-  // Prevent unhandled promise rejection warnings during static builds
-  clientPromise.catch(() => {});
-} else if (process.env.NODE_ENV === 'development') {
-  // In development, use a global variable to preserve the connection across HMR reloads.
-  if (!global._mongoClientPromise) {
-    client = new MongoClient(uri, options);
-    global._mongoClientPromise = client.connect();
-  }
-  clientPromise = global._mongoClientPromise;
-} else {
-  client = new MongoClient(uri, options);
-  clientPromise = client.connect();
 }
 
-export default clientPromise;
+export async function createAccount(name: string, email: string, passwordHash: string) {
+  const users = await accounts();
+  // Enforce uniqueness at write time, even if two registration forms submit together.
+  await users.createIndex({ email: 1 }, {
+    name: 'account_email_unique',
+    unique: true,
+    collation: emailCollation,
+    partialFilterExpression: { email: { $type: 'string' } },
+  });
+  const now = new Date();
+  return users.insertOne({
+    name, email: email.trim().toLowerCase(), password: passwordHash,
+    emailVerified: null, createdAt: now, updatedAt: now,
+  });
+}

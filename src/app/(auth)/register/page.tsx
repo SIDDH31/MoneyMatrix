@@ -6,10 +6,10 @@ export const metadata: Metadata = {
   description: 'Create a new MoneyMatrix account',
 };
 
-export default function RegisterPage() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/30 px-4 py-12">
-      <RegisterForm />
-    </div>
-  );
+export default async function RegisterPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string }>;
+}) {
+  return <RegisterForm student={(await searchParams).mode === 'student'} />;
 }

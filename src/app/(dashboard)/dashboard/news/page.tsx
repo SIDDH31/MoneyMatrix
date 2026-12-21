@@ -30,7 +30,7 @@ export default async function NewsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <NewsFeed items={items} />
+          <NewsFeed fetchedAt={fetchedAt} items={items} />
         </CardContent>
       </Card>
 

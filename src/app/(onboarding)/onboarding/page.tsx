@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: 'Set up your financial profile',
 };
 
-export default async function OnboardingPage() {
+export default async function OnboardingPage({searchParams}:{searchParams:Promise<{mode?:string}>}) {
   const session = await auth();
 
   if (!session?.user?.id) {
@@ -31,10 +31,10 @@ export default async function OnboardingPage() {
       <div className="max-w-3xl mx-auto">
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold tracking-tight">Welcome to MoneyMatrix</h1>
-          <p className="mt-2 text-muted-foreground">Let's set up your financial profile to get started.</p>
+          <p className="mt-2 text-muted-foreground">Let&apos;s set up your financial profile to get started.</p>
         </div>
 
-        <OnboardingWizard />
+        <OnboardingWizard student={(await searchParams).mode==='student'} />
       </div>
     </div>
   );

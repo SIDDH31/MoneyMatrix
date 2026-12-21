@@ -1,30 +1,12 @@
 import NextAuth from 'next-auth';
-import { MongoDBAdapter } from '@auth/mongodb-adapter';
-import clientPromise from '@/lib/mongodb';
 import Credentials from 'next-auth/providers/credentials';
 import bcrypt from 'bcryptjs';
 import { loginSchema } from './validations/auth';
 import { authConfig } from './auth.config';
-import { connectDB } from '@/lib/mongoose';
-import mongoose from 'mongoose';
-
-async function getUserByEmail(email: string) {
-  await connectDB();
-  const db = mongoose.connection.db;
-  if (!db) return null;
-  const cleanEmail = email.trim().toLowerCase();
-  return db.collection('users').findOne({
-    $or: [
-      { email: cleanEmail },
-      { email: email.trim() },
-      { email: { $regex: new RegExp(`^${cleanEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') } },
-    ],
-  });
-}
+import { getUserByEmail } from './mongodb';
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
-  adapter: MongoDBAdapter(clientPromise, { databaseName: 'moneymatrix' }),
   session: { strategy: 'jwt' },
   providers: [
     Credentials({
