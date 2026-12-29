@@ -2,7 +2,7 @@ import { cashHistory } from '@/lib/cash-history';
 import { Suspense } from 'react';
 import { auth } from '@/lib/auth';
 import { connectDB } from '@/lib/mongoose';
-import { Profile, BankAccount, Asset, Liability, FinancialGoal, Budget, AIInsight } from '@/lib/models';
+import { Profile, BankAccount, Asset, Liability, FinancialGoal, Budget } from '@/lib/models';
 import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
 
@@ -11,7 +11,7 @@ import { OverviewCards } from '@/components/dashboard/overview-cards';
 import { NetWorthChart } from '@/components/dashboard/net-worth-chart';
 import { CashFlowChart } from '@/components/dashboard/cash-flow-chart';
 import { ExpenseAnalysis } from '@/components/dashboard/expense-analysis';
-import { HealthScoreDisplay } from '@/components/dashboard/health-score';
+import { PlanFigures } from '@/components/dashboard/plan-figures';
 import { GoalsSection } from '@/components/dashboard/goals-section';
 import { AIInsights } from '@/components/dashboard/ai-insights';
 import { NewsFeed } from '@/components/dashboard/news/news-feed';
@@ -35,16 +35,15 @@ export default async function DashboardPage() {
   await connectDB();
 
   // Fetch all data in parallel
-  const [profile, bankAccounts, assets, liabilities, goals, budgets, months, aiInsights] =
+  const [profile, bankAccounts, assets, liabilities, goals, budgets, months] =
     await Promise.all([
       Profile.findOne({ userId }).lean(),
       BankAccount.find({ userId, isActive: true }).lean(),
       Asset.find({ userId }).lean(),
       Liability.find({ userId }).lean(),
       FinancialGoal.find({ userId }).sort({ createdAt: -1 }).lean(),
-      Budget.find({ userId, isActive: true }).lean(),
+      Budget.find({ userId, isActive: true, period: 'MONTHLY' }).lean(),
       cashHistory(userId),
-      AIInsight.find({ userId }).sort({ createdAt: -1 }).limit(5).lean(),
     ]);
 
   // If no profile, redirect to onboarding
@@ -71,7 +70,7 @@ export default async function DashboardPage() {
   const {
     totalBankBalance, totalInvestments, totalSavings, totalOtherAssets, totalAssetValue,
     totalLiabilityValue, monthlyIncome, monthlyExpenses, savingsRate, monthlySavingCapacity,
-    healthScore,
+    liquid, coverage,
   } = summarizePlan({ profile, bankAccounts, assets, liabilities, goals, budgets });
 
   // ─── Budget breakdown for charts ──────────────────────
@@ -88,13 +87,6 @@ export default async function DashboardPage() {
     deadline: g.deadline ? new Date(g.deadline).toISOString() : null,
     createdAt: (g.createdAt ? new Date(g.createdAt) : new Date()).toISOString(),
     updatedAt: (g.updatedAt ? new Date(g.updatedAt) : new Date()).toISOString(),
-  }));
-
-  const serializedAiInsights = aiInsights.map((i) => ({
-    ...i,
-    _id: i._id.toString(),
-    id: i._id.toString(),
-    createdAt: (i.createdAt ? new Date(i.createdAt) : new Date()).toISOString(),
   }));
 
   return (
@@ -135,7 +127,7 @@ export default async function DashboardPage() {
       {/* Analysis Row */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <ExpenseAnalysis budgets={budgetBreakdown} />
-        <HealthScoreDisplay result={healthScore} />
+        <PlanFigures liquid={liquid} coverage={coverage} income={monthlyIncome} budget={monthlyExpenses} />
       </div>
 
       {/* Goals & Insights Row */}
@@ -145,13 +137,12 @@ export default async function DashboardPage() {
           monthlySavingCapacity={monthlySavingCapacity}
         />
         <AIInsights
-          dbInsights={serializedAiInsights as Parameters<typeof AIInsights>[0]['dbInsights']}
           financialContext={{
             savingsRate,
             monthlyIncome,
             monthlyExpenses,
             totalLiabilities: totalLiabilityValue,
-            goalCount: goals.length,
+            goalCount: goals.filter(g => g.status === 'ACTIVE').length,
             hasInvestments: totalInvestments > 0,
           }}
         />

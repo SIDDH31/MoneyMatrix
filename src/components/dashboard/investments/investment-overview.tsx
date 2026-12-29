@@ -59,20 +59,20 @@ export function InvestmentOverview({ analytics }: { analytics: PortfolioSummary 
           <div className={cn('text-2xl font-bold', isPositive ? 'text-emerald-500' : 'text-red-500')}>
             {isPositive ? '+' : ''}{formatCurrency(totalGainLoss, currency)}
           </div>
-          <p className="text-xs text-muted-foreground mt-1">Unrealized profit/loss</p>
+          <p className="text-xs text-muted-foreground mt-1">Market value less entered cost</p>
         </CardContent>
       </Card>
 
       <Card className="glass-card bg-card/70 backdrop-blur-md border-border/50">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Overall Return</CardTitle>
+          <CardTitle className="text-sm font-medium">Price change</CardTitle>
           <Percent className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
           <div className={cn('text-2xl font-bold', isPositive ? 'text-emerald-500' : 'text-red-500')}>
-            {isPositive ? '+' : ''}{overallReturnPercentage.toFixed(2)}%
+            {overallReturnPercentage === null ? '—' : (isPositive ? '+' : '') + overallReturnPercentage.toFixed(2) + '%'}
           </div>
-          <p className="text-xs text-muted-foreground mt-1">Absolute return</p>
+          <p className="text-xs text-muted-foreground mt-1">Since purchase, excluding payouts and fees</p>
         </CardContent>
       </Card>
     </motion.div>

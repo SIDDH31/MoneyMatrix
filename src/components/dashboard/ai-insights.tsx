@@ -10,9 +10,8 @@ interface AIInsight {
 }
 
 interface AIInsightsProps {
-  dbInsights: AIInsight[];
   financialContext: {
-    savingsRate: number;
+    savingsRate: number | null;
     monthlyIncome: number;
     monthlyExpenses: number;
     totalLiabilities: number;
@@ -28,40 +27,23 @@ function planInsights(ctx: AIInsightsProps['financialContext']): AIInsight[] {
   const insights: AIInsight[] = [];
   const now = new Date();
 
-  // Savings rate insight
-  if (ctx.monthlyIncome > 0 && ctx.monthlyExpenses > 0 && ctx.savingsRate < 10) {
+  if (ctx.savingsRate !== null && ctx.monthlyExpenses > 0) {
+    const deficit = ctx.monthlyExpenses > ctx.monthlyIncome;
     insights.push({
-      id: 'plan-savings-low',
-      type: 'SAVINGS_TIP',
-      title: 'Boost Your Savings',
-      content: `Your monthly plan leaves ${ctx.savingsRate}% for savings. Review the largest budget categories in Settings.`,
-      isRead: false,
-      createdAt: now,
-    });
-  } else if (ctx.monthlyExpenses > 0 && ctx.savingsRate >= 20) {
-    insights.push({
-      id: 'plan-savings-great',
-      type: 'SAVINGS_TIP',
-      title: 'Great Savings Habits! 🎉',
-      content: `Your monthly plan leaves ${ctx.savingsRate}% for savings. Compare this with your recorded cash flow.`,
-      isRead: false,
-      createdAt: now,
+      id: 'plan-net', type: deficit ? 'BUDGET_ALERT' : 'SAVINGS_TIP',
+      title: deficit ? 'Budget exceeds income' : 'Budget compared with income',
+      content: deficit
+        ? 'Your planned spending exceeds income by ' + Math.abs(ctx.savingsRate) + '% of planned income.'
+        : 'Your plan leaves ' + ctx.savingsRate + '% of income unallocated. Compare this with your recorded cash flow.',
+      isRead: false, createdAt: now,
     });
   }
-
-  // Debt insight
-  if (ctx.totalLiabilities > 0 && ctx.monthlyIncome > 0) {
-    const debtToIncome = ctx.totalLiabilities / (ctx.monthlyIncome * 12);
-    if (debtToIncome > 0.5) {
-      insights.push({
-        id: 'plan-debt-high',
-        type: 'BUDGET_ALERT',
-        title: 'Debt vs. planned income',
-        content: `Your total debt is ${Math.round(debtToIncome * 100)}% of annual income. Consider the avalanche method (paying high-interest debt first) to reduce your burden faster.`,
-        isRead: false,
-        createdAt: now,
-      });
-    }
+  if (ctx.totalLiabilities > 0) {
+    insights.push({
+      id: 'plan-debt', type: 'BUDGET_ALERT', title: 'Check outstanding debt',
+      content: 'Review the balance in Settings after repayments. Logging a transaction does not change this balance.',
+      isRead: false, createdAt: now,
+    });
   }
 
   // Investment insight
@@ -69,7 +51,7 @@ function planInsights(ctx: AIInsightsProps['financialContext']): AIInsight[] {
     insights.push({
       id: 'plan-invest',
       type: 'INVESTMENT_SUGGESTION',
-      title: 'Start Your Investment Journey',
+      title: 'Tracking investments',
       content: 'No investments are recorded. Add an existing holding in Investments to track its value.',
       isRead: false,
       createdAt: now,
@@ -92,8 +74,8 @@ function planInsights(ctx: AIInsightsProps['financialContext']): AIInsight[] {
   insights.push({
     id: 'plan-edu',
     type: 'EDUCATIONAL',
-    title: 'The 50/30/20 Rule',
-    content: 'A popular budgeting framework: allocate 50% of income to needs, 30% to wants, and 20% to savings and debt repayment. It\'s a great starting point for budget planning.',
+    title: 'Check your monthly plan',
+    content: 'Compare your budget with expenses in Transactions. Missing entries can change your recorded savings rate.',
     isRead: false,
     createdAt: now,
   });
@@ -127,9 +109,8 @@ function getInsightBg(type: string) {
   }
 }
 
-export function AIInsights({ dbInsights, financialContext }: AIInsightsProps) {
-  // Use DB insights if available, otherwise show calculated plan insights
-  const insights = dbInsights.length > 0 ? dbInsights : planInsights(financialContext);
+export function AIInsights({ financialContext }: AIInsightsProps) {
+  const insights = planInsights(financialContext);
 
   return (
     <div className="border rounded-xl bg-card p-6">
@@ -138,11 +119,6 @@ export function AIInsights({ dbInsights, financialContext }: AIInsightsProps) {
           <Lightbulb className="h-5 w-5 text-yellow-500" />
           <h3 className="text-base font-medium">Plan insights</h3>
         </div>
-        {dbInsights.length === 0 && (
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-medium">
-            Based on your plan
-          </span>
-        )}
       </div>
 
       <div className="space-y-3">

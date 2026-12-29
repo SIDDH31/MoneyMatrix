@@ -1,6 +1,6 @@
 const steps = [
   {
-    title: 'Connect your data',
+    title: 'Enter your balances',
     description: 'Add your balances and record transactions by category.',
   },
   {
@@ -9,12 +9,12 @@ const steps = [
       "Define your financial goals, whether it's an emergency fund, a new car, or retirement.",
   },
   {
-    title: 'Analyze and optimize',
-    description: 'Use our AI to uncover saving opportunities and optimize your investment strategy.',
+    title: 'Learn the basics',
+    description: 'Ask for a plain-language explanation of a financial concept.',
   },
   {
-    title: 'Watch your wealth grow',
-    description: 'Review your net worth and stay on top of your financial health score.',
+    title: 'Review your progress',
+    description: 'Review your net worth and compare planned and recorded spending.',
   },
 ];
 

@@ -8,8 +8,8 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <StaticPage title="Terms of Service" updated="November 2026">
-      <p>By using MoneyMatrix you agree to these terms.</p>
+    <StaticPage title="Terms of Service">
+      <p>MoneyMatrix is intended for adults aged 18 and older. By using MoneyMatrix you agree to these terms.</p>
       <h2>Informational use only</h2>
       <p>
         MoneyMatrix provides budgeting tools, calculations, projections and AI-generated explanations for educational

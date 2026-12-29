@@ -94,6 +94,16 @@ describe('Goal Planning Calculations', () => {
   });
 
   describe('calculateProjectedCompletion', () => {
+    it('clamps month-end projections and skips dates outside the calendar', () => {
+      const original = new Date();
+      try {
+        vi.setSystemTime(new Date('2028-01-31T00:00:00Z'));
+        expect(calculateProjectedCompletion(0, 100, 100)?.toISOString()).toBe('2028-02-29T00:00:00.000Z');
+        expect(calculateProjectedCompletion(0, 1e12, 0.01)).toBeNull();
+      } finally {
+        vi.setSystemTime(original);
+      }
+    });
     it('projects future date correctly', () => {
       // Need 12000, saving 1000/mo => takes 12 months => 2027-08-01
       const projected = calculateProjectedCompletion(0, 12000, 1000);

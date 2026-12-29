@@ -28,7 +28,23 @@ export async function cashHistory(userId: string, now = new Date(), count: 1 | 1
   });
 }
 
-// Monthly totals and categories must include entries outside the 500-row list.
+// Filter before paging. Entries on the same date need a deterministic order.
+export async function transactionHistory(userId: string, type: 'ALL' | 'EXPENSE' | 'INCOME', requestedPage: number) {
+  const pageSize = 40;
+  const query = { userId, type: type === 'ALL' ? { $in: ['INCOME', 'EXPENSE'] as const } : type };
+  const total = await Transaction.countDocuments(query);
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Number.isSafeInteger(requestedPage) ? Math.min(pages, Math.max(requestedPage, 1)) : 1;
+  const rows = await Transaction.find(query)
+    .select('type amount category description date')
+    .sort({ date: -1, createdAt: -1, _id: -1 })
+    .skip((page - 1) * pageSize)
+    .limit(pageSize)
+    .lean();
+  return { rows, page, pages, total };
+}
+
+// Monthly totals are independent of the selected history page and filter.
 export async function topExpenses(userId: string, now: Date): Promise<[string, number][]> {
   const year = now.getUTCFullYear(), month = now.getUTCMonth();
   const rows = await Transaction.aggregate<{ _id: string; total: number }>([

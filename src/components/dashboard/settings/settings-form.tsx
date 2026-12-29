@@ -15,6 +15,7 @@ import { EXPENSE_CATEGORIES } from '@/lib/transaction-categories';
 import { updateSettings } from '@/actions/settings';
 
 export interface SettingsValues {
+  balances: { id: string; name: string; kind: 'bank' | 'debt'; amount: number }[];
   budgets: Record<string, number>;
   name: string;
   email: string;
@@ -89,7 +90,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="age">Age</Label>
-            <Input id="age" name="age" type="number" min={16} max={100} defaultValue={initial.age ?? ''} />
+            <Input id="age" name="age" type="number" min={18} max={100} defaultValue={initial.age ?? ''} />
           </div>
         </CardContent>
       </Card>
@@ -97,7 +98,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
       <Card className="glass-card bg-card/70 backdrop-blur-md border-border/50">
         <CardHeader>
           <CardTitle>Income</CardTitle>
-          <CardDescription>Used for your savings rate, health score and AI advice.</CardDescription>
+          <CardDescription>Used for your savings rate, budget and cash flow comparisons.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
@@ -128,6 +129,24 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
 
       <Card className="glass-card bg-card/70 backdrop-blur-md border-border/50">
         <CardHeader>
+          <CardTitle>Balances and debt ({symbol})</CardTitle>
+          <CardDescription>Update these amounts when your balances change. Logging transactions tracks cash flow separately. Manage savings and other assets in Investments.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          {initial.balances.map(row => {
+            const key = row.kind + '.' + row.id;
+            return (
+              <div key={key} className="space-y-2">
+                <Label htmlFor={key}>{row.kind === 'bank' ? 'Bank balance' : 'Outstanding debt'} · {row.name}</Label>
+                <input type="hidden" name={key + '.original'} value={row.amount} />
+                <Input id={key} name={key} type="number" min={0} step="0.01" required defaultValue={displayIncome(row.amount)} />
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
+      <Card className="glass-card bg-card/70 backdrop-blur-md border-border/50">
+        <CardHeader>
           <CardTitle>Monthly budget ({symbol})</CardTitle>
           <CardDescription>Enter a monthly limit for each category. Use zero to remove a limit. Recorded expenses stay unchanged.</CardDescription>
         </CardHeader>
@@ -147,7 +166,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="space-y-2">
-            <Label htmlFor="currency">Display currency</Label><p className="text-xs text-muted-foreground">Changes apply after saving. USD uses a fixed rate of ₹{INR_PER_USD} per dollar.</p>
+            <Label htmlFor="currency">Display currency</Label><p className="text-xs text-muted-foreground">Changes apply after saving. USD uses a fixed <a className="underline" href="https://fred.stlouisfed.org/series/DEXINUS">Federal Reserve rate</a> of ₹{INR_PER_USD} on 24 Dec 2026. Actual conversion rates may differ.</p>
             <Select name="currency" defaultValue={initial.currency} items={CURRENCIES}>
               <SelectTrigger id="currency">
                 <SelectValue />
@@ -171,7 +190,8 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
         </CardContent>
       </Card>
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end items-center gap-3">
+        {error && <p className="text-sm text-destructive">{error}</p>}
         <Button type="submit" disabled={pending}>
           {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Save changes

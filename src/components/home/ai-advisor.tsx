@@ -12,16 +12,16 @@ export function AiAdvisor() {
               AI Advisor · Sample conversation
             </div>
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl mb-6">
-              Your personal AI <br /> Financial Advisor
+              Your financial questions, <br /> explained
             </h2>
             <p className="text-lg text-muted-foreground mb-8 leading-relaxed">
-              Ask about recorded spending, planned income or savings goals. MoneyMatrix calculates your figures and uses a local AI model by default to explain them.
+              Check your own figures inside MoneyMatrix. With your permission, a cloud model can explain a general finance question without receiving your dashboard.
             </p>
 
             <ul className="space-y-4">
               {[
-                'Context-aware spending analysis',
-                'Personalized investment education',
+                'Recorded spending totals',
+                'General investment education',
                 'Budget planning suggestions',
                 'Interactive financial Q&A',
               ].map((item, i) => (

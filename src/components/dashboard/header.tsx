@@ -1,4 +1,4 @@
-import { signOut } from '@/lib/auth';
+import { logoutUser } from '@/actions/auth';
 import { Button } from '@/components/ui/button';
 import { LogOut } from 'lucide-react';
 
@@ -38,12 +38,7 @@ export function DashboardHeader({ userName }: DashboardHeaderProps) {
         <CurrencyToggle />
         <ModeToggle />
 
-        <form
-          action={async () => {
-            'use server';
-            await signOut({ redirectTo: '/login' });
-          }}
-        >
+        <form action={logoutUser}>
           <Button variant="outline" size="sm" type="submit" aria-label="Log Out" className="gap-2">
             <LogOut className="h-4 w-4" />
             <span className="hidden sm:inline">Log Out</span>

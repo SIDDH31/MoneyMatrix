@@ -8,13 +8,14 @@ import { connectDB } from '@/lib/mongoose';
 import { editedAmount } from '@/lib/financial-engine/personal-finance';
 import { Profile, Budget } from '@/lib/models';
 import { EXPENSE_CATEGORIES } from '@/lib/transaction-categories';
+import { balanceChanges, readBalances } from '@/lib/balances';
 
 type Result = { success: true } | { error: string };
 
 const settingsSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(60),
   occupation: z.string().trim().max(60).optional(),
-  age: z.coerce.number().int().min(16, 'Age must be at least 16').max(100).optional(),
+  age: z.coerce.number().int().min(18, 'Age must be at least 18').max(100).optional(),
   monthlyIncome: z.coerce.number().min(0).max(1e12),
   additionalIncome: z.coerce.number().min(0).max(1e12),
   incomeType: z.enum(['SALARY', 'STIPEND', 'ALLOWANCE', 'FREELANCE', 'PART_TIME', 'OTHER']),
@@ -49,11 +50,14 @@ export async function updateSettings(formData: FormData): Promise<Result> {
     const db = mongoose.connection.db;
     if (!db) return { error: 'Database unavailable.' };
 
-    const [current, budgets] = await Promise.all([
+    const [current, budgets, balances] = await Promise.all([
       Profile.findOne({ userId }).select('monthlyIncome additionalIncome').lean(),
       Budget.find({ userId, period: 'MONTHLY' }).select('category limit isActive').lean(),
+      readBalances(userId),
     ]);
     if (!current) return { error: 'Finish setting up your profile first.' };
+    const updates = balanceChanges(userId, balances, formData, incomeCurrency);
+    if ('error' in updates) return { error: updates.error! };
     for (const field of ['monthlyIncome', 'additionalIncome'] as const) {
       profile[field] = editedAmount(current[field] ?? 0, profile[field], incomeCurrency);
       if (profile[field] > 1e12) return { error: 'Income is too large.' };
@@ -89,10 +93,11 @@ export async function updateSettings(formData: FormData): Promise<Result> {
 
     if (!account.matchedCount || !saved.matchedCount) return { error: 'Account not found. Please sign in again.' };
     if (changes.length) await Budget.bulkWrite(changes);
+    await Promise.all(updates.writes.map(save => save()));
     revalidatePath('/', 'layout');
     return { success: true };
   } catch (error) {
-    console.error('updateSettings failed:', error);
-    return { error: 'Could not save your settings. Please try again.' };
+    console.error('updateSettings failed:', error instanceof Error ? error.name : 'Unknown error');
+    return { error: 'Some changes may not have saved. Refresh to check your settings and try again.' };
   }
 }

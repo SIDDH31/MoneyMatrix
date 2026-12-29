@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Lightbulb, ShieldAlert, TrendingUp } from 'lucide-react';
 
 interface EducationCardsProps {
-  savingsRate: number;
+  savingsRate: number | null;
   /** Monthly spend on subscriptions and entertainment */
   nonEssentialExpenses?: number;
   monthlyExpenses: number;
@@ -19,7 +19,7 @@ export function EducationCards({ savingsRate, monthlyExpenses, monthlyIncome, no
     insightText = "Set monthly limits in Settings to see how much your plan leaves for savings.";
   } else if (monthlyExpenses > monthlyIncome) {
     insightText = "Your budget exceeds your planned income. Try identifying subscriptions or wants you can cut back on.";
-  } else if (savingsRate < 10) {
+  } else if (savingsRate !== null && savingsRate < 10) {
     insightText = "Your current plan leaves less than 10% for savings. Review the categories in Settings.";
   } else {
     insightText = "Compare the savings in your plan with the net amount you recorded this month.";
@@ -56,7 +56,7 @@ export function EducationCards({ savingsRate, monthlyExpenses, monthlyIncome, no
             <h4 className="font-semibold text-sm">What is an Emergency Fund?</h4>
             <p className="text-sm text-muted-foreground mt-1">
               It&apos;s a cash reserve kept specifically for unplanned expenses or financial emergencies.
-              Aim to save 3-6 months of your expenses so you never have to rely on debt.
+              <a href="https://syndication.finra.org/content/how-prepare-and-survive-financial-hardship" className="underline">FINRA</a> suggests three to six months of expenses as a starting point. Your needs may differ.
             </p>
           </div>
         </div>
@@ -69,8 +69,8 @@ export function EducationCards({ savingsRate, monthlyExpenses, monthlyIncome, no
           <div>
             <h4 className="font-semibold text-sm">The Power of Compound Interest</h4>
             <p className="text-sm text-muted-foreground mt-1">
-              When you invest, your money earns interest. Compound interest is when that interest starts earning its own interest! 
-              Starting early is the biggest advantage you have as a student.
+              Compound interest means earning interest on principal and accumulated interest.
+              Losses can also compound. Returns are uncertain.
             </p>
           </div>
         </div>

@@ -23,14 +23,14 @@ describe('Personal Finance Calculations', () => {
       expect(calculateSavingsRate(10000, 10000)).toBe(0);
     });
 
-    it('returns 0 for zero or negative income', () => {
-      expect(calculateSavingsRate(0, 5000)).toBe(0);
-      expect(calculateSavingsRate(-5000, 5000)).toBe(0);
+    it('handles the ratio boundary', () => {
+      expect(calculateSavingsRate(0, 5000)).toBeNull();
+      expect(calculateSavingsRate(-5000, 5000)).toBeNull();
     });
 
-    it('caps savings rate between 0 and 100', () => {
+    it('shows a negative rate when planned spending exceeds income', () => {
       expect(calculateSavingsRate(10000, -2000)).toBe(100); // Technically weird, but caps at 100
-      expect(calculateSavingsRate(10000, 15000)).toBe(0); // Overspending means 0 savings
+      expect(calculateSavingsRate(10000, 15000)).toBe(-50);
     });
     
     it('rounds to 2 decimal places', () => {
@@ -43,9 +43,9 @@ describe('Personal Finance Calculations', () => {
       expect(calculateDebtToIncomeRatio(3000, 10000)).toBe(30);
     });
 
-    it('handles zero income', () => {
-      expect(calculateDebtToIncomeRatio(1000, 0)).toBe(100);
-      expect(calculateDebtToIncomeRatio(0, 0)).toBe(0);
+    it('handles the ratio boundary', () => {
+      expect(calculateDebtToIncomeRatio(1000, 0)).toBeNull();
+      expect(calculateDebtToIncomeRatio(0, 0)).toBeNull();
     });
 
     it('handles zero debt', () => {
@@ -64,7 +64,7 @@ describe('Personal Finance Calculations', () => {
     });
 
     it('handles zero expenses', () => {
-      expect(calculateEmergencyFundCoverage(10000, 0)).toBe(Infinity);
+      expect(calculateEmergencyFundCoverage(10000, 0)).toBeNull();
     });
   });
 
@@ -73,9 +73,9 @@ describe('Personal Finance Calculations', () => {
       expect(calculateExpenseRatio(2500, 10000)).toBe(25);
     });
 
-    it('handles zero income or zero expense', () => {
+    it('handles the ratio boundary', () => {
       expect(calculateExpenseRatio(0, 10000)).toBe(0);
-      expect(calculateExpenseRatio(2500, 0)).toBe(0);
+      expect(calculateExpenseRatio(2500, 0)).toBeNull();
     });
   });
 

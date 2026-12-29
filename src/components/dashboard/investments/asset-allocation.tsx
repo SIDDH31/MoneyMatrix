@@ -39,7 +39,7 @@ export function AssetAllocation({ analytics }: { analytics: PortfolioSummary }) 
         <Card className="h-full min-h-[400px] flex flex-col glass-card bg-card/70 backdrop-blur-md border-border/50">
           <CardHeader>
             <CardTitle>Asset Allocation</CardTitle>
-            <CardDescription>Composition of your portfolio</CardDescription>
+            <CardDescription>All recorded assets, excluding bank accounts</CardDescription>
           </CardHeader>
           <CardContent className="flex-1 flex items-center justify-center text-muted-foreground text-sm">
             No investments found to analyze allocation.
@@ -59,7 +59,7 @@ export function AssetAllocation({ analytics }: { analytics: PortfolioSummary }) 
       <Card className="h-full flex flex-col glass-card bg-card/70 backdrop-blur-md border-border/50">
         <CardHeader>
           <CardTitle>Asset Allocation</CardTitle>
-          <CardDescription>Composition of your portfolio</CardDescription>
+          <CardDescription>All recorded assets, excluding bank accounts</CardDescription>
         </CardHeader>
         <CardContent className="flex-1 min-h-[300px]">
           <ResponsiveContainer width="100%" height="100%">

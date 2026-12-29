@@ -32,11 +32,11 @@ export interface LoanSummary {
  * @returns The fixed monthly EMI amount
  */
 export function calculateEMI(principal: number, annualRate: number, tenureMonths: number): number {
-  if (principal <= 0 || tenureMonths <= 0) return 0;
+  if (principal <= 0 || annualRate < 0 || !Number.isSafeInteger(tenureMonths) || tenureMonths <= 0) return 0;
   if (annualRate === 0) return principal / tenureMonths;
 
   const r = annualRate / 12 / 100;
-  const emi = (principal * r * Math.pow(1 + r, tenureMonths)) / (Math.pow(1 + r, tenureMonths) - 1);
+  const emi = principal * r / -Math.expm1(-tenureMonths * Math.log1p(r));
   return emi;
 }
 
@@ -56,7 +56,7 @@ export function generateAmortizationSchedule(
   const emi = calculateEMI(principal, annualRate, tenureMonths);
   const schedule: AmortizationRow[] = [];
   
-  if (principal <= 0 || tenureMonths <= 0) {
+  if (principal <= 0 || annualRate < 0 || !Number.isSafeInteger(tenureMonths) || tenureMonths <= 0) {
     return { emi: 0, totalInterest: 0, totalPayment: 0, schedule: [] };
   }
 
@@ -76,7 +76,7 @@ export function generateAmortizationSchedule(
 
     remainingBalance -= principalPayment;
     // Prevent negative -0 due to floating point math
-    if (remainingBalance < 0.01) remainingBalance = 0;
+    if (month === tenureMonths) remainingBalance = 0;
 
     totalInterest += interestPayment;
 

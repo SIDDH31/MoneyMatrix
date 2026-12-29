@@ -18,7 +18,8 @@ interface SidebarProps {
   studentMode: boolean;
 }
 
-import { GraduationCap, Briefcase } from 'lucide-react';
+import { GraduationCap, Briefcase, LogOut } from 'lucide-react';
+import { logoutUser } from '@/actions/auth';
 import { toggleStudentMode } from '@/actions/profile';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -122,10 +123,15 @@ export function Sidebar({ userName, userEmail, studentMode }: SidebarProps) {
           <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
             {userName?.charAt(0)?.toUpperCase() || '?'}
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-sm font-medium truncate">{userName || 'User'}</p>
             <p className="text-xs text-muted-foreground truncate">{userEmail || ''}</p>
           </div>
+          <form action={logoutUser}>
+            <button type="submit" className="p-2 rounded-lg hover:bg-muted" aria-label="Sign out" title="Sign out">
+              <LogOut size={16} />
+            </button>
+          </form>
         </div>
       </div>
     </div>

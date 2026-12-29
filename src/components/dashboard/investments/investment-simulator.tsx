@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useCurrency } from '@/components/providers/currency-provider';
-import { formatCurrency, formatCompact } from '@/lib/financial-engine';
+import { calculateCompoundInterest, calculateSIPFutureValue, formatCurrency, formatCompact } from '@/lib/financial-engine';
 import { motion } from 'motion/react';
 
 export function InvestmentSimulator() {
@@ -18,35 +18,14 @@ export function InvestmentSimulator() {
 
   const data = useMemo(() => {
     const points = [];
-    let currentTotal = initialInvestment;
-    let totalInvested = initialInvestment;
-    
-    // Monthly rate
-    const r = expectedReturn / 100 / 12;
-
     for (let year = 0; year <= years; year++) {
-      if (year === 0) {
-        points.push({
-          year: 'Year 0',
-          totalInvested: initialInvestment,
-          totalValue: initialInvestment,
-        });
-        continue;
-      }
-      
-      // Calculate for this year (12 months)
-      for (let month = 1; month <= 12; month++) {
-        currentTotal = currentTotal * (1 + r) + monthlyContribution;
-        totalInvested += monthlyContribution;
-      }
-
       points.push({
-        year: `Year ${year}`,
-        totalInvested: Math.round(totalInvested),
-        totalValue: Math.round(currentTotal),
+        year: 'Year ' + year,
+        totalInvested: initialInvestment + monthlyContribution * 12 * year,
+        totalValue: calculateCompoundInterest(initialInvestment, expectedReturn, year, 12)
+          + calculateSIPFutureValue(monthlyContribution, expectedReturn, year),
       });
     }
-    
     return points;
   }, [initialInvestment, monthlyContribution, expectedReturn, years]);
 
@@ -63,7 +42,7 @@ export function InvestmentSimulator() {
       <Card className="h-full flex flex-col glass-card bg-card/70 backdrop-blur-md border-border/50">
         <CardHeader>
           <CardTitle>Investment Simulator</CardTitle>
-          <CardDescription>Visualize the power of compound interest over time.</CardDescription>
+          <CardDescription>Monthly compounding with deposits at the start of each month. Fees, taxes and inflation are excluded. <a href="/about#calculations" className="underline">Method and sources</a></CardDescription>
         </CardHeader>
         <CardContent className="flex-1 flex flex-col gap-6">
         
@@ -99,7 +78,7 @@ export function InvestmentSimulator() {
 
           <div className="space-y-3">
             <div className="flex justify-between">
-              <Label>Expected Return (%)</Label>
+              <Label>Assumed annual rate (%)</Label>
               <span className="text-sm font-medium">{expectedReturn}%</span>
             </div>
             <Slider 

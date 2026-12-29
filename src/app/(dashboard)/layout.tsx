@@ -35,6 +35,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { userId: session.user.id },
     { studentMode: 1, currency: 1 }
   ).lean();
+  if (!profile) redirect('/onboarding');
 
   return (
     <CurrencyProvider initialCurrency={profile?.currency ?? 'INR'}>

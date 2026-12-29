@@ -4,6 +4,7 @@ import type { advisorSnapshot } from './snapshot';
 // hypothetical questions and explanations to the model.
 export function lookupFigures(question: string, snapshot: ReturnType<typeof advisorSnapshot>) {
   const q = question.toLowerCase().trim();
+  if (/^what (is|are) (a |an |the )?(budget|savings? rate|net worth|income|assets?|debt|investments?|expenses?|liabilities|cash flow)\??$/.test(q)) return;
   if (/\b(why|explain|help|should|could|would|can|if|advice|improve|increase|reduce|forecast|predict|recommend|compare|strategy|tips|diversified|enough|left|remaining|breakdown|average|per day|last|previous|past|next|week|year|yesterday|today|daily|weekly|annual|on track|how to|how do|when)\b|\d/.test(q)) return;
   if (!/\b(what|show|how much|give|tell|list|check|my|summarize)\b/.test(q) && q.length > 36) return;
   if (/\b(january|february|march|april|may|june|july|august|september|october|november|december|groceries|food|rent|housing|transport|shopping|education|subscriptions|entertainment|travel|goal|goals|target|ytd)\b/.test(q)) return;
@@ -18,7 +19,10 @@ export function lookupFigures(question: string, snapshot: ReturnType<typeof advi
   if (/\b(debts?|liabilities)\b/.test(q)) add('Outstanding debt', snapshot.debt);
   if (/\b(liquid savings|cash savings)\b/.test(q)) add('Bank balances and cash', snapshot.liquidSavings);
   if (/\b(investments?|portfolio value)\b/.test(q)) add('Investments', snapshot.investments);
-  if (/\b(health score|financial score)\b/.test(q)) add('Health score', snapshot.healthScore);
+  if (/\b(months of expenses|emergency fund coverage)\b/.test(q)) {
+    add('Months of planned spending covered by cash', snapshot.monthsOfBudgetCovered?.toString() ?? null);
+    return '**From your dashboard**\n\n' + lines.join('\n');
+  }
   if (/\b(income|earned|earn)\b/.test(q)) {
     add('Income recorded this month', actual.income);
     add('Planned monthly income', plan.income);

@@ -6,6 +6,11 @@ Create `.env.local` from `.env.example` on first setup and set a private `AUTH_S
 `MONGODB_URI=mongodb://127.0.0.1:27017/moneymatrix` for local accounts. Keep your existing
 configuration if you already have one.
 
+When running a production build, set `AUTH_URL` to the site's origin, including
+the scheme and port if applicable. For local `npm start` this is usually
+`http://localhost:3000`. Use a generated `AUTH_SECRET` and keep it consistent
+across restarts. The development database listens on loopback.
+
 ```bash
 npm run dev
 ```
@@ -18,61 +23,74 @@ Other database URLs and production deployments require a separately managed Mong
 If the local database stops while the app is running, restart the dev command or run
 `npm run db:start` in a second terminal. Keep the database running while using the app.
 
-## Local AI advisor
+## Cloud AI
 
-The default provider is local, even when NVIDIA or Gemini keys are present.
-Open **Ask AI Advisor** after signing in. The panel shows the model status.
-The first question may take longer while the model loads.
+The server uses Google Gemini 3.5 Flash-Lite by default. Set `GEMINI_API_KEY`
+in the hosting service's secret manager or in `.env.local` for development.
+Use `AI_PROVIDER=gemini` and leave `AI_MODEL` unset for the tested model.
+End users do not need provider accounts, keys, Docker or a model download.
+If the key is absent, signed-in users can still ask for dashboard figures.
 
-MoneyMatrix uses LifeSync's Qwen2.5 1.5B Instruct Q4_K_M weights and pinned
-llama.cpp CPU image. It mounts only the GGUF file, read-only, into a separate
-Docker Compose project. It does not access LifeSync accounts or require that
-app to be running. The local model has no tools or database credentials.
+Direct lookups run in MoneyMatrix. General questions require an adult profile
+and confirmation before each send. Only the current question and general instructions
+go to the provider. No profile, transaction history, earlier chat, or financial
+snapshot is forwarded. Questions containing numbers or likely identifiers are
+blocked. Filters cannot detect all personal information. Never enter private data.
+Limits are 5 approved attempts per minute and 50 per UTC day per account.
+Set project-level spending limits and monitor usage on the provider side.
 
-On Windows the automatic path is `%LOCALAPPDATA%\LifeSync\daily\coach\qwen.gguf`.
-Elsewhere set `LOCAL_AI_MODEL_PATH` in `.env.local` to the absolute path of
-your GGUF file. When the model is present, `npm run dev` starts the advisor
-in the background and can start Docker Desktop on Windows. Set
-`LOCAL_AI_AUTOSTART=0` to disable automatic startup.
+Read [Google's terms](https://ai.google.dev/gemini-api/terms) before launch.
+Offer this service only to adults in supported regions. Use paid service where
+required, including the EEA, Switzerland and UK. The adult check is self-reported.
+Check applicable privacy, age assurance and data retention requirements before
+opening registrations. The provider's own data policies apply.
 
-- `npm run ai:start` starts the local service or checks an existing instance.
-- `npm run ai:stop` removes only the MoneyMatrix advisor container and its network.
-  The service stays available after Next.js exits until stopped.
-- For production, run the service on the same host before `npm start`.
-  The model API listens on `127.0.0.1:18081` and is accessible to other local
-  processes. Do not publish that port on a network.
+## Using the dashboard
 
-Chat is read-only. Simple requests for dashboard figures are answered directly
-from the app's calculations and marked **From your dashboard**. For other
-questions the advisor receives recent messages and a calculated
-summary including budget categories and goal names. Recorded monthly totals
-are separate from planned amounts. One local generation runs at a time,
-with a 2,000-character question limit and a 320-token response limit.
-Check answers against the dashboard. If Docker is unavailable, chat will
-report the outage and the rest of the app will still work.
+Transactions record cash flow. The history includes all dates and displays 40
+entries per page. Filters apply across the full history. Monthly cards use all
+entries in the current UTC calendar month, regardless of the selected page.
 
-Cloud providers require an explicit `AI_PROVIDER=nvidia`, `gemini` or `custom`
-and corresponding credentials. These send messages and the summary off the
-MoneyMatrix server. Local mode never falls back to them.
+Update bank balances and outstanding debts in Settings, and other holdings in
+Investments. These balances determine net worth. Logging an expense or a goal
+contribution leaves account balances unchanged. Goals complete when the saved
+amount reaches the target. Withdrawals can reopen them.
 
 ## Checks
 
 Run `npm ci` to install dependencies. Use `npm test` for unit tests and
-`npm run test:accounts` for duplicate sign-up, interrupted onboarding, retry and
-transaction isolation checks against a disposable database. Run `npm run lint`
-and `npm run build` before release.
+`npm run test:accounts` for duplicate sign-up, interrupted onboarding, retries,
+balances, pagination and transaction isolation checks against a disposable database.
 
-## Learn More
+Run `npx playwright install chromium` once, then `npm run verify` to run lint,
+unit tests, account checks, the production build and the browser check in sequence.
+To repeat just the browser check after building, run `npm run test:site`.
+To use installed Google Chrome instead, set `$env:TEST_BROWSER_CHANNEL='chrome'`
+in PowerShell. The script runs the production build on a temporary loopback port
+with a fresh database and session secret. It covers registration, sign-in,
+onboarding, balance edits, goal contributions and withdrawals, asset removal,
+transaction filters, student mode, mobile navigation, news and public pages.
+The default advisor check tests dashboard lookups and the consent step without calling Google. Setting `TEST_LIVE_AI=1` and exporting `GEMINI_API_KEY` also tests one public educational question against Gemini.
 
-To learn more about Next.js, take a look at the following resources:
+## Deployment checklist
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Choose a Node.js host with a server runtime for Auth.js, server actions and
+   API routes. The app was tested with Node 24. Use `npm ci` with dev dependencies
+   during the build, then `npm run build` and `npm start`. Next reads the host's
+   `PORT`. Run `npm run verify` in a separate test environment before rollout.
+2. Provision persistent MongoDB reachable from the app server. Set `MONGODB_URI`
+   with the database name and a database user able to create indexes and read
+   and write the app's collections. Configure backups. Local accounts and data
+   stay on the laptop unless you explicitly migrate them. Keep production separate
+   from test data. Skip `db:seed` on production.
+3. Set `AUTH_URL` to the public HTTPS origin. Generate a new `AUTH_SECRET` once
+   using `openssl rand -base64 32` and store it in the host's secret settings.
+   Keep the values consistent across replicas. Keep environment files, database
+   directories and model weights out of the release.
+4. Set `GEMINI_API_KEY` server-side and verify a general question in staging.
+   If migrating, remove the old local provider setting and model overrides.
+5. Configure HTTPS and request limits at the hosting gateway. Preserve the
+   public host and scheme. Keep authenticated responses private and allow
+   streaming on `/api/chat`. Test registration, login, setup, a transaction,
+   student mode, sign-out and the advisor with a staging account. Restart the
+   server and confirm that the account and records persist before going live.

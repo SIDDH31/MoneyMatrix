@@ -19,29 +19,18 @@ function sseResponse(frames: string[], status = 200) {
 describe('getAIConfig', () => {
   beforeEach(() => KEYS.forEach((k) => delete process.env[k]));
 
-  it('defaults to keyless local Qwen', () => {
-    expect(getAIConfig()).toEqual({ provider: 'local', model: 'qwen', baseURL: 'http://127.0.0.1:18081/v1' });
-  });
-
-  it('ignores placeholder values copied from .env.example', () => {
-    process.env.AI_PROVIDER = 'gemini';
-    process.env.GEMINI_API_KEY = '"your-gemini-api-key"';
+  it('keeps dashboard-only mode without a key or with a placeholder', () => {
+    expect(getAIConfig()).toBeNull();
+    process.env.GEMINI_API_KEY = 'your-gemini-api-key';
     expect(getAIConfig()).toBeNull();
   });
 
-  it('requires explicit selection of Gemini', () => {
-    process.env.GEMINI_API_KEY = 'g-key';
-    expect(getAIConfig()?.provider).toBe('local');
-    process.env.AI_PROVIDER = 'gemini';
-    expect(getAIConfig()).toMatchObject({ provider: 'gemini', model: 'gemini-3.8-flash' });
-  });
-
-  it('keeps data local even when both keys are set', () => {
+  it('selects hosted Gemini by default with no automatic provider switch', () => {
     process.env.GEMINI_API_KEY = 'g-key';
     process.env.NVIDIA_API_KEY = 'nvapi-x';
-    expect(getAIConfig()?.provider).toBe('local');
-    process.env.AI_PROVIDER = 'gemini';
-    expect(getAIConfig()?.provider).toBe('gemini');
+    expect(getAIConfig()).toMatchObject({ provider: 'gemini', model: 'gemini-3.5-flash-lite', fallbackModels: [] });
+    process.env.AI_PROVIDER = 'unknown';
+    expect(getAIConfig()).toBeNull();
   });
 
   it('honours AI_MODEL', () => {
@@ -57,18 +46,18 @@ describe('streamChatCompletion', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it('keeps local requests on loopback without a key, redirect or cloud retry', async () => {
-    vi.stubEnv('AI_PROVIDER', 'local');
-    vi.stubEnv('AI_BASE_URL', 'https://example.invalid');
-    const request = vi.fn().mockRejectedValue(new TypeError('offline'));
+  it('uses the hosted endpoint with a server key and prevents redirects', async () => {
+    vi.stubEnv('AI_PROVIDER', 'gemini');
+    vi.stubEnv('AI_MODEL', undefined);
+    vi.stubEnv('GEMINI_API_KEY', 'test-key');
+    const request = vi.fn().mockResolvedValue(sseResponse(['data: [DONE]\n\n']));
     vi.stubGlobal('fetch', request);
-    await expect(streamChatCompletion(getAIConfig()!, [])).rejects.toMatchObject({ status: 503 });
-    expect(request).toHaveBeenCalledTimes(1);
+    await streamChatCompletion(getAIConfig()!, []);
     const [url, init] = request.mock.calls[0];
-    expect(url).toBe('http://127.0.0.1:18081/v1/chat/completions');
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
     expect(init.redirect).toBe('error');
-    expect(init.headers.Authorization).toBeUndefined();
-    expect(JSON.parse(init.body)).toMatchObject({ stream: true, max_tokens: 320, temperature: 0.1 });
+    expect(init.headers.Authorization).toBe('Bearer test-key');
+    expect(JSON.parse(init.body)).toMatchObject({ stream: true, model: 'gemini-3.5-flash-lite' });
     vi.unstubAllEnvs();
   });
 
@@ -93,7 +82,7 @@ describe('streamChatCompletion', () => {
   it('turns a rejected key into a friendly error', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('bad key', { status: 401 })));
-    await expect(streamChatCompletion(config, [])).rejects.toThrow(/NVIDIA_API_KEY/);
+    await expect(streamChatCompletion(config, [])).rejects.toThrow(/administrator/);
   });
 
   it('falls back to the next model when the first is overloaded', async () => {
@@ -113,7 +102,7 @@ describe('streamChatCompletion', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const fetchMock = vi.fn().mockResolvedValue(new Response('bad key', { status: 401 }));
     vi.stubGlobal('fetch', fetchMock);
-    await expect(streamChatCompletion({ ...config, fallbackModels: ['backup'] }, [])).rejects.toThrow(/NVIDIA_API_KEY/);
+    await expect(streamChatCompletion({ ...config, fallbackModels: ['backup'] }, [])).rejects.toThrow(/administrator/);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

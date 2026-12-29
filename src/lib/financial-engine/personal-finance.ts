@@ -15,16 +15,16 @@ export function calculateNetWorth(totalAssets: number, totalLiabilities: number)
 }
 
 /**
- * Calculates the savings rate as a percentage (0 to 100).
+ * Calculates the savings rate, including deficits, as a percentage.
  * Rounds to 2 decimal places.
  * @param monthlyIncome Total monthly income
  * @param monthlyExpenses Total monthly expenses
  * @returns Savings rate percentage
  */
-export function calculateSavingsRate(monthlyIncome: number, monthlyExpenses: number): number {
-  if (monthlyIncome <= 0) return 0;
-  const rate = ((monthlyIncome - monthlyExpenses) / monthlyIncome) * 100;
-  return Math.max(0, Math.min(100, Math.round(rate * 100) / 100));
+export function calculateSavingsRate(monthlyIncome: number, monthlyExpenses: number): number | null {
+  if (monthlyIncome <= 0) return null;
+  const rate = ((monthlyIncome - Math.max(0, monthlyExpenses)) / monthlyIncome) * 100;
+  return Math.round(rate * 100) / 100;
 }
 
 /**
@@ -33,10 +33,8 @@ export function calculateSavingsRate(monthlyIncome: number, monthlyExpenses: num
  * @param monthlyIncome Total gross monthly income
  * @returns DTI percentage
  */
-export function calculateDebtToIncomeRatio(monthlyDebtPayments: number, monthlyIncome: number): number {
-  if (monthlyIncome <= 0) {
-    return monthlyDebtPayments > 0 ? 100 : 0;
-  }
+export function calculateDebtToIncomeRatio(monthlyDebtPayments: number, monthlyIncome: number): number | null {
+  if (monthlyIncome <= 0) return null;
   const ratio = (monthlyDebtPayments / monthlyIncome) * 100;
   return Math.round(ratio * 100) / 100;
 }
@@ -47,9 +45,9 @@ export function calculateDebtToIncomeRatio(monthlyDebtPayments: number, monthlyI
  * @param monthlyExpenses Total mandatory monthly expenses
  * @returns Number of months the savings can cover expenses
  */
-export function calculateEmergencyFundCoverage(liquidSavings: number, monthlyExpenses: number): number {
+export function calculateEmergencyFundCoverage(liquidSavings: number, monthlyExpenses: number): number | null {
+  if (monthlyExpenses <= 0) return null;
   if (liquidSavings <= 0) return 0;
-  if (monthlyExpenses <= 0) return Infinity; // Technically infinite if 0 expenses
   return Math.round((liquidSavings / monthlyExpenses) * 100) / 100;
 }
 
@@ -59,8 +57,8 @@ export function calculateEmergencyFundCoverage(liquidSavings: number, monthlyExp
  * @param monthlyIncome Total monthly income
  * @returns Percentage of income spent on the category
  */
-export function calculateExpenseRatio(categoryExpense: number, monthlyIncome: number): number {
-  if (monthlyIncome <= 0) return 0;
+export function calculateExpenseRatio(categoryExpense: number, monthlyIncome: number): number | null {
+  if (monthlyIncome <= 0) return null;
   if (categoryExpense <= 0) return 0;
   const ratio = (categoryExpense / monthlyIncome) * 100;
   return Math.round(ratio * 100) / 100;
@@ -74,10 +72,11 @@ export function calculateTotalExpenses(budgets: { limit: number }[]): number {
 }
 
 // USD is a display preference. The current storage contract is always INR.
-export const INR_PER_USD = 83;
+// Federal Reserve H.10, DEXINUS, 24 Dec 2026. Fixed reference for consistent entry and display.
+export const INR_PER_USD = 92.84;
 
 export function toRupees(value: number, currency: string) {
-  return currency === 'USD' ? Math.round(value * 100) * INR_PER_USD / 100 : value;
+  return currency === 'USD' ? Math.round(Math.round(value * 100) * INR_PER_USD) / 100 : value;
 }
 
 export function displayAmount(value: number, currency: string) {
@@ -99,7 +98,7 @@ export function normalizeMoneyFields(data:FormData, currency:string, fields:stri
 
 /**
  * Format a number as a currency string.
- * Supports INR (base) and USD (converted at 83 INR = 1 USD).
+ * Supports INR (base) and USD (converted at the dated reference rate).
  */
 export function formatCurrency(amount: number, currency: string = 'INR'): string {
   const displayAmount = currency === 'USD' ? amount / INR_PER_USD : amount;

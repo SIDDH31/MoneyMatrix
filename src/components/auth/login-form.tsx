@@ -13,7 +13,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Activity } from 'lucide-react';
 import Link from 'next/link';
 
-export function LoginForm({student=false}:{student?:boolean}) {
+export function LoginForm({ student = false, destination }: { student?: boolean; destination: string }) {
   const [error, setError] = useState<string | undefined>('');
   const [isPending, startTransition] = useTransition();
 
@@ -28,11 +28,12 @@ export function LoginForm({student=false}:{student?:boolean}) {
   const onSubmit = (values: z.infer<typeof loginSchema>) => {
     setError('');
     startTransition(async () => {
-      await loginUser(values,student).then((data) => {
-        if (data?.error) {
-          setError(data.error);
-        }
-      });
+      try {
+        const result = await loginUser(values, student, destination);
+        if (result?.error) setError(result.error);
+      } catch {
+        setError('Could not reach the site. Check your connection and try again.');
+      }
     });
   };
 

@@ -1,8 +1,7 @@
 import { Types } from 'mongoose';
 import { accounts } from './mongodb';
-import { Profile, BankAccount, Asset, Liability, FinancialGoal, Budget, RiskProfile } from './models';
+import { Profile, BankAccount, Asset, Liability, FinancialGoal, Budget } from './models';
 import type { OnboardingData } from './validations/onboarding';
-import { calculateRiskScore } from './utils/risk-calculator';
 
 // Standalone MongoDB has no multi-document transactions. Reserve IDs for this
 // account's initial records so an interrupted setup can be retried safely.
@@ -33,7 +32,7 @@ export async function setupProfile(userId: string, data: OnboardingData) {
       if (!reserved.matchedCount) throw new Error('Setup reservation expired');
     }
 
-    const { basicInfo, income, expenses, financialPosition: funds, initialGoal, riskQuiz } = data;
+    const { basicInfo, income, expenses, financialPosition: funds, initialGoal } = data;
     const options = { upsert: true, runValidators: true };
     if (funds.bankBalance > 0) {
       await BankAccount.updateOne({ _id: ids.bank, userId }, { $set: {
@@ -81,9 +80,6 @@ export async function setupProfile(userId: string, data: OnboardingData) {
         upsert: true,
       },
     })));
-    await RiskProfile.updateOne({ userId }, { $set: {
-      riskTolerance: calculateRiskScore(riskQuiz).tolerance, answers: riskQuiz,
-    } }, options);
 
     // The dashboard and onboarding routes use the profile as the completion marker.
     await Profile.create({ userId, ...basicInfo, ...income, currency: 'INR' });

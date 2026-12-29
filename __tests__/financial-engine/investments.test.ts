@@ -58,9 +58,9 @@ describe('Investment Calculations', () => {
     });
 
     it('returns 0 for invalid inputs', () => {
-      expect(calculateCAGR(0, 20000, 5)).toBe(0);
-      expect(calculateCAGR(10000, 0, 5)).toBe(0);
-      expect(calculateCAGR(10000, 20000, 0)).toBe(0);
+      expect(calculateCAGR(0, 20000, 5)).toBeNull();
+      expect(calculateCAGR(10000, 0, 5)).toBe(-100);
+      expect(calculateCAGR(10000, 20000, 0)).toBeNull();
     });
   });
 
@@ -80,6 +80,13 @@ describe('Investment Calculations', () => {
       expect(calculateSIPFutureValue(0, 12, 5)).toBe(0);
       expect(calculateSIPFutureValue(10000, 12, 0)).toBe(0);
     });
+  });
+
+  it('matches independent monthly deposits and reverses to the same payment', () => {
+    let total = 0;
+    for (let month = 0; month < 36; month++) total = (total + 550) * (1 + 0.07 / 12);
+    expect(calculateSIPFutureValue(550, 7, 3)).toBeCloseTo(total, 6);
+    expect(calculateRequiredSIP(total, 7, 3)).toBeCloseTo(550, 6);
   });
 
   describe('calculateRequiredSIP', () => {

@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import { auth } from '@/lib/auth';
 import { connectDB } from '@/lib/mongoose';
 import { Profile, Budget } from '@/lib/models';
+import { readBalances } from '@/lib/balances';
 import { SettingsForm, type SettingsValues } from '@/components/dashboard/settings/settings-form';
 
 export const metadata: Metadata = {
@@ -17,9 +18,10 @@ export default async function SettingsPage() {
   const userId = session.user.id;
 
   await connectDB();
-  const [profile, budgets] = await Promise.all([
+  const [profile, budgets, balances] = await Promise.all([
     Profile.findOne({ userId }).lean(),
     Budget.find({ userId, isActive: true, period: 'MONTHLY' }).select('category limit').lean(),
+    readBalances(userId),
   ]);
   if (!profile) redirect('/onboarding');
 
@@ -36,6 +38,7 @@ export default async function SettingsPage() {
   }
 
   const initial: SettingsValues = {
+    balances,
     name,
     email,
     occupation: profile.occupation ?? '',
@@ -54,7 +57,7 @@ export default async function SettingsPage() {
         <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
         <p className="text-muted-foreground mt-1">Update your profile, income and preferences.</p>
       </div>
-      <SettingsForm key={initial.currency} initial={initial} />
+      <SettingsForm key={initial.currency + ':' + initial.studentMode + ':' + balances.map(b => b.amount).join(',')} initial={initial} />
     </div>
   );
 }

@@ -1,5 +1,4 @@
-import { calculateSavingsRate, calculateTotalExpenses } from './personal-finance';
-import { calculateHealthScore } from './health-score';
+import { calculateSavingsRate, calculateTotalExpenses, calculateEmergencyFundCoverage } from './personal-finance';
 
 export interface Plan {
   profile: { monthlyIncome?: number; additionalIncome?: number };
@@ -11,7 +10,7 @@ export interface Plan {
 }
 
 // One calculation for the dashboard and advisor. Monthly estimates come from the plan.
-export function summarizePlan({ profile, bankAccounts, assets, liabilities, goals, budgets }: Plan) {
+export function summarizePlan({ profile, bankAccounts, assets, liabilities, budgets }: Plan) {
   const totalBankBalance = bankAccounts.reduce((sum, a) => sum + a.balance, 0);
   const totalInvestments = assets
     .filter((a) => a.category === 'INVESTMENT')
@@ -30,23 +29,13 @@ export function summarizePlan({ profile, bankAccounts, assets, liabilities, goal
   const savingsRate = calculateSavingsRate(monthlyIncome, monthlyExpenses);
   const monthlySavingCapacity = Math.max(0, monthlyIncome - monthlyExpenses);
 
-  const healthScore = calculateHealthScore({
-    monthlyIncome,
-    monthlyExpenses,
-    totalSavings: totalSavings + totalBankBalance,
-    totalLiabilities: totalLiabilityValue,
-    hasInvestments: totalInvestments > 0,
-    investmentCount: assets.filter((a) => a.category === 'INVESTMENT').length,
-    goals: goals.map((g) => ({
-      currentAmount: g.currentAmount,
-      targetAmount: g.targetAmount,
-    })),
-  });
+  const liquid = totalSavings + totalBankBalance;
+  const coverage = calculateEmergencyFundCoverage(liquid, monthlyExpenses);
 
   return {
     totalBankBalance, totalInvestments, totalSavings, totalOtherAssets, totalAssetValue,
     totalLiabilityValue, monthlyIncome, monthlyExpenses, savingsRate, monthlySavingCapacity,
-    healthScore,
+    coverage, liquid,
   };
 }
 

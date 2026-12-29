@@ -15,7 +15,7 @@ export interface PortfolioSummary {
   totalInvested: number;
   totalCurrentValue: number;
   totalGainLoss: number;
-  totalReturnPercentage: number;
+  totalReturnPercentage: number | null;
   allocations: AllocationSummary[];
 }
 
@@ -28,8 +28,8 @@ export interface AllocationSummary {
 /**
  * Calculates the total Return on Investment (ROI) percentage.
  */
-export function calculateTotalROI(investedAmount: number, currentValue: number): number {
-  if (investedAmount <= 0) return 0;
+export function calculateTotalROI(investedAmount: number, currentValue: number): number | null {
+  if (investedAmount <= 0) return null;
   const roi = ((currentValue - investedAmount) / investedAmount) * 100;
   return Math.round(roi * 100) / 100;
 }

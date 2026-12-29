@@ -49,7 +49,7 @@ export function Hero() {
             </span>
           </h1>
           <p>
-            Track expenses, plan investments and reach your goals with a personal AI financial advisor.
+            Track expenses, plan investments and reach your goals with dashboard insights and optional AI explanations.
           </p>
           <div className="hero-actions">
             <Link className="mm-btn" href="/register">
@@ -61,7 +61,7 @@ export function Hero() {
             </Link>
           </div>
           <div className="free-note">
-            <Check size={15} /> No credit card required <i /> Free for students
+            <Check size={15} /> No credit card required <i /> For adults 18+
           </div>
         </div>
         <div
@@ -74,7 +74,7 @@ export function Hero() {
           <ParticleScatter />
           <div className="glass-stat stat-worth">
             <div>
-              <TrendingUp size={16} /> Net worth
+              <TrendingUp size={16} /> Example net worth
             </div>
             <strong>₹12,45,000</strong>
             <span>

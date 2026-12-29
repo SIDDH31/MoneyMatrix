@@ -1,4 +1,4 @@
-import { calculateEmergencyFundCoverage, formatCurrency } from '../financial-engine/personal-finance';
+import { formatCurrency } from '../financial-engine/personal-finance';
 import { calculateGoalProgress } from '../financial-engine/goal-planning';
 import { type Plan, recordedSavingsRate, summarizePlan } from '../financial-engine/summary';
 
@@ -33,9 +33,7 @@ export function advisorSnapshot(plan: SnapshotInput, actual: { Income: number; E
     investments: money(s.totalInvestments),
     investmentCount: plan.assets.filter(a => a.category === 'INVESTMENT').length,
     liquidSavings: money(liquid),
-    monthsOfBudgetCovered: s.monthlyExpenses > 0 ? calculateEmergencyFundCoverage(liquid, s.monthlyExpenses) : null,
-    healthScore: s.healthScore.score + '/100',
-    healthFactors: s.healthScore.factors.map(f => [f.name, f.score + '/' + f.maxScore]),
+    monthsOfBudgetCovered: s.coverage,
     activeGoalCount: active.length,
     recentActiveGoals: active.slice(0,5).map(g => ({
       name: g.name.slice(0,60), saved: money(g.currentAmount), target: money(g.targetAmount),

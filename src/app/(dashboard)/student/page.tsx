@@ -34,7 +34,7 @@ export default async function StudentDashboardPage() {
     BankAccount.find({ userId, isActive: true }).lean(),
     Asset.find({ userId }).lean(),
     FinancialGoal.find({ userId }).sort({ createdAt: -1 }).lean(),
-    Budget.find({ userId, isActive: true }).lean(),
+    Budget.find({ userId, isActive: true, period: 'MONTHLY' }).lean(),
     cashHistory(userId, new Date(), 1),
   ]);
 

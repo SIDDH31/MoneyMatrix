@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition, type FormEvent } from 'react';
+import Link from 'next/link';
 import { ArrowDownLeft, ArrowUpRight, Loader2, Plus, Receipt, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -25,6 +26,10 @@ export interface TransactionRow {
 }
 
 type Filter = 'ALL' | 'INCOME' | 'EXPENSE';
+
+function historyLink(type: Filter, page = 1) {
+  return { pathname: '/dashboard/transactions', query: { type, page } };
+}
 
 function localDateInputValue(d = new Date()) {
   const offset = d.getTimezoneOffset() * 60_000;
@@ -138,18 +143,20 @@ function AddTransactionDialog() {
   );
 }
 
-export function TransactionManager({ transactions, actual, topCategories, monthName }: {
+export function TransactionManager({ transactions, actual, topCategories, monthName, filter, page, pages, total }: {
   transactions: TransactionRow[];
+  filter: Filter;
+  page: number;
+  pages: number;
+  total: number;
   actual: { Income: number; Expenses: number };
   topCategories: [string, number][];
   monthName: string;
 }) {
   const { currency } = useCurrency();
-  const [filter, setFilter] = useState<Filter>('ALL');
   const [pending, startTransition] = useTransition();
 
   const { Income: income, Expenses: expenses } = actual;
-  const visible = filter === 'ALL' ? transactions : transactions.filter(t => t.type === filter);
 
   const remove = (t: TransactionRow) => {
     if (!window.confirm(`Delete this ${t.type === 'INCOME' ? 'income' : 'expense'} of ${formatCurrency(t.amount, currency)}?`)) return;
@@ -187,38 +194,37 @@ export function TransactionManager({ transactions, actual, topCategories, monthN
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2 glass-card bg-card/70 backdrop-blur-md border-border/50">
-          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+          <CardHeader className="flex flex-wrap items-center justify-between gap-2 space-y-0">
             <div>
               <CardTitle>History</CardTitle>
-              <CardDescription>Last 90 days{transactions.length === 500 && ' · Latest 500 entries'}</CardDescription>
+              <CardDescription>All dates · {total} {total === 1 ? 'entry' : 'entries'}</CardDescription>
             </div>
-            <div className="flex gap-1" role="tablist" aria-label="Filter transactions">
+            <nav className="flex flex-wrap gap-1" aria-label="Filter transactions">
               {(['ALL', 'INCOME', 'EXPENSE'] as const).map((f) => (
-                <button
+                <Link
                   key={f}
-                  type="button"
-                  role="tab"
-                  aria-selected={filter === f}
-                  onClick={() => setFilter(f)}
+                  href={historyLink(f)}
+                  scroll={false}
+                  aria-current={filter === f ? 'page' : undefined}
                   className={cn(
                     'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
                     filter === f ? 'border-primary bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted'
                   )}
                 >
                   {f === 'ALL' ? 'All' : f === 'INCOME' ? 'Income' : 'Expenses'}
-                </button>
+                </Link>
               ))}
-            </div>
+            </nav>
           </CardHeader>
           <CardContent>
-            {visible.length === 0 ? (
+            {transactions.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-sm text-muted-foreground">
                 <Receipt className="h-6 w-6" />
-                <p>{transactions.length === 0 ? 'No transactions yet. Add your first one to start tracking.' : 'Nothing matches this filter.'}</p>
+                <p>{filter === 'ALL' ? 'No transactions yet. Add your first one to start tracking.' : 'Nothing matches this filter.'}</p>
               </div>
             ) : (
               <ul className="divide-y">
-                {visible.map((t) => (
+                {transactions.map((t) => (
                   <li key={t.id} className="flex items-center gap-3 py-3">
                     <div
                       className={cn(
@@ -231,7 +237,7 @@ export function TransactionManager({ transactions, actual, topCategories, monthN
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium truncate">{t.description || t.category}</p>
                       <p className="text-xs text-muted-foreground">
-                        {t.category} · {new Date(t.date).toLocaleDateString('en-IN', { timeZone: 'UTC', day: 'numeric', month: 'short' })}
+                        {t.category} · {new Date(t.date).toLocaleDateString('en-IN', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })}
                       </p>
                     </div>
                     <p className={cn('text-sm font-semibold tabular-nums', t.type === 'INCOME' ? 'text-emerald-600 dark:text-emerald-400' : '')}>
@@ -243,6 +249,7 @@ export function TransactionManager({ transactions, actual, topCategories, monthN
                       size="icon-sm"
                       variant="ghost"
                       title="Delete transaction"
+                      aria-label={'Delete ' + (t.description || t.category)}
                       className="hover:text-destructive"
                       onClick={() => remove(t)}
                       disabled={pending}
@@ -252,6 +259,13 @@ export function TransactionManager({ transactions, actual, topCategories, monthN
                   </li>
                 ))}
               </ul>
+            )}
+            {pages > 1 && (
+              <nav aria-label="History pages" className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
+                {page > 1 && <Link className="text-primary underline" href={historyLink(filter, page - 1)}>Newer</Link>}
+                <span>Page {page} of {pages}</span>
+                {page < pages && <Link className="text-primary underline" href={historyLink(filter, page + 1)}>Older</Link>}
+              </nav>
             )}
           </CardContent>
         </Card>

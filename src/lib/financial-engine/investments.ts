@@ -45,8 +45,8 @@ export function calculateCompoundInterest(
  * @param years Time period in years
  * @returns CAGR as a percentage (e.g., 12.5 for 12.5%)
  */
-export function calculateCAGR(initialValue: number, finalValue: number, years: number): number {
-  if (initialValue <= 0 || finalValue <= 0 || years <= 0) return 0;
+export function calculateCAGR(initialValue: number, finalValue: number, years: number): number | null {
+  if (initialValue <= 0 || finalValue < 0 || years <= 0) return null;
   const cagr = (Math.pow(finalValue / initialValue, 1 / years) - 1) * 100;
   return Math.round(cagr * 100) / 100;
 }
@@ -82,7 +82,7 @@ export function calculateSIPFutureValue(
   // Future Value of an Annuity formula (assuming investment at end of month)
   // Standard Indian mutual fund calculators typically use (1+r) at the end if invested at start of month
   // We will use the start-of-month formula (Annuity Due) which is common for SIPs.
-  const fv = monthlyInvestment * ((Math.pow(1 + r, n) - 1) / r) * (1 + r);
+  const fv = monthlyInvestment * ((Math.expm1(n * Math.log1p(r))) / r) * (1 + r);
   return fv;
 }
 
@@ -107,6 +107,6 @@ export function calculateRequiredSIP(
   const n = years * 12;
 
   // Reverse of the Annuity Due formula
-  const requiredSIP = targetAmount / (((Math.pow(1 + r, n) - 1) / r) * (1 + r));
+  const requiredSIP = targetAmount / (((Math.expm1(n * Math.log1p(r))) / r) * (1 + r));
   return requiredSIP;
 }

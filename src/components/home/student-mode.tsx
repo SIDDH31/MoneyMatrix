@@ -16,7 +16,7 @@ export function StudentMode() {
         <p className="kicker">Student Mode</p>
         <h2 className="display-head">Make your allowance last.</h2>
         <p className="text-muted-foreground leading-relaxed mb-7">
-          See your stipend, monthly expenses and savings in a simpler dashboard. Set a target for a new
+          A simpler view of stipends, expenses and savings for students aged 18 and over. Set a target for a new
           laptop or your next semester.
         </p>
         <Link href="/register?mode=student" className={buttonVariants({ size: 'lg' })}>

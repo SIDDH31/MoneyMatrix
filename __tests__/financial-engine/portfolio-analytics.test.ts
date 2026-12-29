@@ -13,8 +13,8 @@ describe('Portfolio Analytics', () => {
     });
 
     it('handles zero or negative investment', () => {
-      expect(calculateTotalROI(0, 5000)).toBe(0);
-      expect(calculateTotalROI(-1000, 5000)).toBe(0);
+      expect(calculateTotalROI(0, 5000)).toBeNull();
+      expect(calculateTotalROI(-1000, 5000)).toBeNull();
     });
   });
 
@@ -79,7 +79,7 @@ describe('Portfolio Analytics', () => {
       expect(summary.totalInvested).toBe(0);
       expect(summary.totalCurrentValue).toBe(0);
       expect(summary.totalGainLoss).toBe(0);
-      expect(summary.totalReturnPercentage).toBe(0);
+      expect(summary.totalReturnPercentage).toBeNull();
       expect(summary.allocations).toHaveLength(0);
     });
   });

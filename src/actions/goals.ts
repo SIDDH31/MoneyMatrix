@@ -15,6 +15,7 @@ const goalSchema = z.object({
   currentAmount: z.coerce.number().min(0).max(1e12).default(0),
   deadline: z
     .string()
+    .date('Invalid date')
     .optional()
     .transform((v) => (v ? new Date(v) : undefined))
     .refine((d) => d === undefined || !Number.isNaN(d.getTime()), 'Invalid date'),
@@ -73,7 +74,8 @@ export async function contributeToGoal(goalId: string, amount: number): Promise<
     await connectDB();
     // Compute both fields in one database write so concurrent deposits cannot overwrite each other.
     const result = await FinancialGoal.updateOne(
-      { _id: goalId, userId },
+      { _id: goalId, userId, status: { $in: ['ACTIVE', 'COMPLETED'] },
+        currentAmount: amount < 0 ? { $gte: -amount } : { $lte: 1e12 - amount } },
       [
         { $set: { currentAmount: { $max: [0, { $round: [{ $add: [{ $ifNull: ['$currentAmount', 0] }, amount] }, 2] }] } } },
         { $set: { status: { $switch: {
@@ -86,7 +88,7 @@ export async function contributeToGoal(goalId: string, amount: number): Promise<
       ],
       { updatePipeline: true },
     );
-    if (!result.matchedCount) return { error: 'Goal not found.' };
+    if (!result.matchedCount) return { error: 'Check the saved balance and make sure this goal is active.' };
 
     revalidateGoalPages();
     return { success: true };
@@ -96,16 +98,19 @@ export async function contributeToGoal(goalId: string, amount: number): Promise<
   }
 }
 
-export async function setGoalStatus(goalId: string, status: 'ACTIVE' | 'COMPLETED' | 'PAUSED'): Promise<Result> {
+export async function setGoalStatus(goalId: string, status: 'ACTIVE' | 'PAUSED'): Promise<Result> {
   const userId = await requireUser();
   if (!userId) return { error: 'Please sign in again.' };
-  if (!mongoose.isValidObjectId(goalId) || !['ACTIVE', 'COMPLETED', 'PAUSED'].includes(status)) {
+  if (!mongoose.isValidObjectId(goalId) || !['ACTIVE', 'PAUSED'].includes(status)) {
     return { error: 'Invalid request.' };
   }
 
   try {
     await connectDB();
-    const res = await FinancialGoal.updateOne({ _id: goalId, userId }, { status });
+    const res = await FinancialGoal.updateOne({
+      _id: goalId, userId, status: { $ne: 'CANCELLED' },
+      $expr: { $lt: ['$currentAmount', '$targetAmount'] },
+    }, { status });
     if (res.matchedCount === 0) return { error: 'Goal not found.' };
     revalidateGoalPages();
     return { success: true };

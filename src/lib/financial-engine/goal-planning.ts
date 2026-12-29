@@ -34,8 +34,8 @@ export function calculateAmountRemaining(currentAmount: number, targetAmount: nu
  * @returns Number of full months remaining, or 0 if the deadline has passed
  */
 export function calculateMonthsRemaining(deadline: Date, fromDate: Date = new Date()): number {
-  const months = (deadline.getFullYear() - fromDate.getFullYear()) * 12 +
-                 (deadline.getMonth() - fromDate.getMonth());
+  const months = (deadline.getUTCFullYear() - fromDate.getUTCFullYear()) * 12 +
+                 (deadline.getUTCMonth() - fromDate.getUTCMonth());
   return Math.max(0, months);
 }
 
@@ -93,6 +93,10 @@ export function calculateProjectedCompletion(
 
   const monthsNeeded = Math.ceil(remaining / monthlyContribution);
   const projected = new Date();
-  projected.setMonth(projected.getMonth() + monthsNeeded);
+  const day = projected.getUTCDate();
+  // Start at the target month's last day so January 31 + one month stays in February.
+  projected.setUTCMonth(projected.getUTCMonth() + monthsNeeded + 1, 0);
+  if (!Number.isFinite(projected.getTime())) return null;
+  projected.setUTCDate(Math.min(day, projected.getUTCDate()));
   return projected;
 }

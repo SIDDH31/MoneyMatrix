@@ -32,6 +32,6 @@ The six local WebP images in `public/stories` are 800 × 600. The stories array 
 
 ## Verification
 
-Install dependencies with `npm ci`. Run `npm run dev` with the existing local environment. The dashboard requires MongoDB and an Auth.js secret. The local AI advisor uses Docker and a GGUF model as described in [README.md](README.md). Run `npm run lint`, `npx tsc --noEmit --incremental false`, `npm test` and `npm run build` before release.
+Install dependencies with `npm ci`. Run `npm run dev` with the existing local environment. The dashboard requires MongoDB and an Auth.js secret. The optional cloud AI setup is described in [README.md](README.md). Run `npm run lint`, `npx tsc --noEmit --incremental false`, `npm test` and `npm run build` before release.
 
 Check a 360px phone, a tablet and a desktop. Test tab order, dark and light workspace themes, and the reduced motion setting. Verify that a USD test entry appears in the dashboard after saving. The existing fixed conversion is ₹83 per dollar. The dashboard summary uses recorded transactions by UTC month. Budget-based planning, goals and financial health use profile estimates. Older amounts have no input currency metadata and are never automatically rewritten.

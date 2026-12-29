@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition, type FormEvent } from 'react';
-import { CheckCircle2, Loader2, Pause, Play, Plus, Trash2, Target } from 'lucide-react';
+import { Loader2, Pause, Play, Plus, Trash2, Target } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -133,11 +133,13 @@ function GoalCard({ goal, monthlySavingCapacity }: { goal: GoalRow; monthlySavin
       else { onSuccess?.(); toast.success(okMessage); }
     });
 
-  const addMoney = (e: FormEvent) => {
+  const changeSavings = (e: FormEvent) => {
     e.preventDefault();
+    const withdrawing = done || (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'withdraw';
     const value = toRupees(Number(amount),currency);
     if (!Number.isFinite(value) || value <= 0) return;
-    run(() => contributeToGoal(goal.id, value), `Added ${formatCurrency(value, currency)} to ${goal.name}`, () => setAmount(''));
+    run(() => contributeToGoal(goal.id, withdrawing ? -value : value),
+      withdrawing ? 'Savings withdrawn' : 'Savings added', () => setAmount(''));
   };
 
   return (
@@ -155,7 +157,7 @@ function GoalCard({ goal, monthlySavingCapacity }: { goal: GoalRow; monthlySavin
             </div>
             <p className="text-sm text-muted-foreground mt-1">
               {formatCurrency(goal.currentAmount, currency)} of {formatCurrency(goal.targetAmount, currency)}
-              {goal.deadline && <> · due {new Date(goal.deadline).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</>}
+              {goal.deadline && <> · due {new Date(goal.deadline).toLocaleDateString('en-IN', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })}</>}
             </p>
           </div>
           <span className="text-lg font-bold tabular-nums">{Math.round(progress)}%</span>
@@ -167,52 +169,41 @@ function GoalCard({ goal, monthlySavingCapacity }: { goal: GoalRow; monthlySavin
 
         <p className="text-xs text-muted-foreground">
           {done
-            ? 'Goal reached. Nice work!'
-            : `${formatCurrency(remaining, currency)} to go${projected ? ` · at your current savings pace, about ${projected.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}` : ''}`}
+            ? remaining > 0 ? 'Marked complete below target. Resume to keep saving.' : 'Goal reached. Nice work!'
+            : `${formatCurrency(remaining, currency)} to go${projected ? ` · around ${projected.toLocaleDateString('en-IN', { timeZone: 'UTC', month: 'short', year: 'numeric' })} if all planned savings go here` : ''}`}
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
-          {!done && (
-            <form onSubmit={addMoney} className="flex flex-1 min-w-[200px] gap-2">
+          {!paused && (!done || goal.currentAmount > 0) && (
+            <form onSubmit={changeSavings} className="flex flex-wrap flex-1 min-w-0 basis-full gap-2">
               <Input
                 type="number"
                 min="0.01"
                 step="0.01"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder={currency === "USD" ? "Add savings ($)" : "Add savings (₹)"}
-                aria-label={`Amount to add to ${goal.name}`}
-                className="h-9"
+                placeholder={currency === 'USD' ? 'Amount ($)' : 'Amount (₹)'}
+                aria-label={`Amount for ${goal.name}`}
+                className="h-9 min-w-24 flex-1"
                 disabled={pending}
               />
-              <Button type="submit" size="sm" disabled={pending || !amount}>
+              {!done && <Button type="submit" size="sm" disabled={pending || !amount}>
                 {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Add'}
-              </Button>
+              </Button>}
+              {goal.currentAmount > 0 && <Button type="submit" value="withdraw" variant="outline" size="sm" disabled={pending || !amount}>Withdraw</Button>}
             </form>
           )}
           <div className="flex gap-1 ml-auto">
-            {!done && (
+            {(!done || remaining > 0) && (
               <Button
                 type="button"
                 size="icon-sm"
                 variant="ghost"
-                title={paused ? 'Resume goal' : 'Pause goal'}
-                onClick={() => run(() => setGoalStatus(goal.id, paused ? 'ACTIVE' : 'PAUSED'), paused ? 'Goal resumed' : 'Goal paused')}
+                title={paused || done ? 'Resume goal' : 'Pause goal'}
+                onClick={() => run(() => setGoalStatus(goal.id, paused || done ? 'ACTIVE' : 'PAUSED'), paused || done ? 'Goal resumed' : 'Goal paused')}
                 disabled={pending}
               >
-                {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-              </Button>
-            )}
-            {!done && (
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                title="Mark as completed"
-                onClick={() => run(() => setGoalStatus(goal.id, 'COMPLETED'), 'Goal marked as completed')}
-                disabled={pending}
-              >
-                <CheckCircle2 className="h-4 w-4" />
+                {paused || done ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
               </Button>
             )}
             <Button

@@ -9,7 +9,6 @@ import {
   Liability,
   FinancialGoal,
   Budget,
-  RiskProfile,
   AIInsight,
 } from '@/lib/models';
 import mongoose from 'mongoose';
@@ -30,7 +29,7 @@ export async function getDashboardData() {
   const db = mongoose.connection.db;
   if (!db) return null;
 
-  const [user, profile, bankAccounts, assets, liabilities, goals, budgets, riskProfile, aiInsights] =
+  const [user, profile, bankAccounts, assets, liabilities, goals, budgets, aiInsights] =
     await Promise.all([
       db.collection('users').findOne(
         { _id: new mongoose.Types.ObjectId(userId) },
@@ -46,8 +45,7 @@ export async function getDashboardData() {
       Asset.find({ userId }).lean(),
       Liability.find({ userId }).lean(),
       FinancialGoal.find({ userId }).sort({ createdAt: -1 }).lean(),
-      Budget.find({ userId, isActive: true }).lean(),
-      RiskProfile.findOne({ userId }).lean(),
+      Budget.find({ userId, isActive: true, period: 'MONTHLY' }).lean(),
       AIInsight.find({ userId }).sort({ createdAt: -1 }).limit(5).lean(),
     ]);
 
@@ -61,7 +59,6 @@ export async function getDashboardData() {
     liabilities,
     goals,
     budgets,
-    riskProfile,
     aiInsights,
   };
 }

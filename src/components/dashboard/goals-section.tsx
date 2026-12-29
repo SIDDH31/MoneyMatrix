@@ -135,7 +135,7 @@ export function GoalsSection({ goals, monthlySavingCapacity }: GoalsSectionProps
                   <div className="flex items-center gap-1">
                     <Calendar className="h-3 w-3" />
                     <span>
-                      Est. {projected.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}
+                      Est. {projected.toLocaleDateString('en-IN', { timeZone: 'UTC', month: 'short', year: 'numeric' })}
                     </span>
                   </div>
                 )}
@@ -143,7 +143,7 @@ export function GoalsSection({ goals, monthlySavingCapacity }: GoalsSectionProps
                   <div className="flex items-center gap-1">
                     <Calendar className="h-3 w-3" />
                     <span>
-                      Due: {new Date(goal.deadline).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}
+                      Due: {new Date(goal.deadline).toLocaleDateString('en-IN', { timeZone: 'UTC', month: 'short', year: 'numeric' })}
                     </span>
                   </div>
                 )}

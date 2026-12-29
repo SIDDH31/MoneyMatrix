@@ -8,9 +8,9 @@ import { cn } from '@/lib/utils';
 import ReactMarkdown from 'react-markdown';
 
 const SUGGESTED_QUESTIONS = [
-  "How can I improve my financial health score?",
-  "Am I saving enough for emergencies?",
-  "Are my investments well-diversified?",
+  "How does compound interest work?",
+  "How many months of expenses do my savings cover?",
+  "What does diversification mean?",
   "What is my net worth and monthly budget?",
 ];
 
@@ -28,7 +28,8 @@ export function ChatInterface() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<{ provider: string; ready: boolean }>();
+  const [status, setStatus] = useState<{ provider: string }>();
+  const [approval, setApproval] = useState<{ text: string; provider: string }>();
   const abortRef = useRef<AbortController | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -51,12 +52,13 @@ export function ChatInterface() {
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const sendMessage = useCallback(
-    async (text: string) => {
+    async (text: string, consent?: string) => {
       const content = text.trim();
       if (!content || isLoading) return;
 
       const userMessage: Message = { id: newId(), role: 'user', content };
       const assistantId = newId();
+      setApproval(undefined);
       const history = [...messages, userMessage];
 
       setMessages([...history, { id: assistantId, role: 'assistant', content: '' }]);
@@ -72,18 +74,25 @@ export function ChatInterface() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            messages: history.slice(-12).map(({ role, content }) => ({ role, content: content.slice(0, 4000) })),
+            messages: [{ role: 'user', content }], consent,
           }),
           signal: controller.signal,
         });
 
         if (!res.ok || !res.body) {
           const data = await res.json().catch(() => null);
+          if (res.status === 409 && data?.consentRequired) {
+            if (controller.signal.aborted) return;
+            setMessages(messages);
+            setInput(content);
+            setApproval({ text: content, provider: data.provider });
+            return;
+          }
           throw new Error(data?.error ?? 'Failed to get a response. Please try again.');
         }
 
         const source = res.headers.get('X-AI-Provider');
-        if (source && source !== 'dashboard') setStatus({ provider: source, ready: true });
+        if (source && source !== 'dashboard') setStatus({ provider: source });
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let reply = '';
@@ -91,7 +100,7 @@ export function ChatInterface() {
           const { done, value } = await reader.read();
           if (done) break;
           reply += decoder.decode(value, { stream: true });
-          setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: reply } : m)));
+          setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: source === 'dashboard' ? reply : '**AI explanation**\n\n' + reply } : m)));
         }
 
         if (!reply.trim()) {
@@ -121,6 +130,8 @@ export function ChatInterface() {
   const clearChat = () => {
     abortRef.current?.abort();
     setMessages([]);
+    setApproval(undefined);
+    setInput('');
     setError(null);
   };
 
@@ -138,9 +149,8 @@ export function ChatInterface() {
           <div>
             <h3 className="font-semibold text-sm">AI Financial Advisor</h3>
             <p className="text-xs text-muted-foreground" role="status">
-              {!status ? 'MoneyMatrix' : status.provider === 'local'
-                ? status.ready ? 'Local AI · Qwen' : 'Local AI · Starting or offline'
-                : 'External AI · ' + status.provider}
+              {!status ? 'MoneyMatrix' : status.provider === 'dashboard' ? 'Dashboard figures only' : status.provider === 'gemini'
+                ? 'Google Gemini · Cloud' : 'External AI · ' + status.provider}
             </p>
           </div>
         </div>
@@ -151,7 +161,7 @@ export function ChatInterface() {
 
       {/* Messages Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {messages.length === 0 && !error ? (
+        {messages.length === 0 && !error && !approval ? (
           <div className="flex flex-col items-center justify-center min-h-full text-center space-y-6">
             <div className="bg-primary/5 p-4 rounded-full">
               <Bot className="w-8 h-8 text-primary" />
@@ -159,7 +169,7 @@ export function ChatInterface() {
             <div className="space-y-2">
               <h4 className="font-medium text-foreground">How can I help you today?</h4>
               <p className="text-sm text-muted-foreground max-w-[250px]">
-                I can analyze your financial data, review your goals, and provide personalized insights.
+                Look up dashboard figures privately or ask a general question. Cloud answers require permission each time.
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-2 max-w-[300px]">
@@ -200,7 +210,7 @@ export function ChatInterface() {
                         : 'bg-muted text-foreground rounded-tl-none prose prose-sm dark:prose-invert'
                     )}
                   >
-                    {m.role === 'user' ? m.content : <ReactMarkdown disallowedElements={['img']}>{m.content}</ReactMarkdown>}
+                    {m.role === 'user' ? m.content : <ReactMarkdown disallowedElements={['img', 'a']} unwrapDisallowed>{m.content}</ReactMarkdown>}
                   </div>
                 </div>
               ))}
@@ -231,14 +241,24 @@ export function ChatInterface() {
 
       {/* Input Area */}
       <div className="p-4 bg-background border-t">
+        {approval && (
+          <div className="mb-3 space-y-2 rounded-xl border bg-muted/40 p-3 text-xs" role="group" aria-label="Cloud permission">
+            <strong>Share this question with {approval.provider === 'gemini' ? 'Google Gemini' : approval.provider}?</strong>
+            <p>Only this question is shared from your chat. Leave out personal or financial details. The provider may retain or review prompts. You must be 18 or older.</p>
+            <div className="flex gap-2">
+              <Button type="button" size="sm" onClick={() => void sendMessage(approval.text, approval.provider)}>Send to cloud</Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setApproval(undefined)}>Cancel</Button>
+            </div>
+          </div>
+        )}
         <form onSubmit={handleSubmit} className="flex gap-2">
           <Input
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => { setApproval(undefined); setInput(e.target.value); }}
             aria-label="Your question" placeholder="Ask about your finances..."
             className="flex-1 rounded-full px-4"
             disabled={isLoading}
-            maxLength={status?.provider === 'local' ? 2000 : 4000}
+            maxLength={1000}
           />
           {isLoading ? (
             <Button
@@ -258,7 +278,7 @@ export function ChatInterface() {
           )}
         </form>
         <p className="text-[10px] text-muted-foreground text-center mt-3">
-          AI advice is informational and not licensed financial advice.
+          AI can make mistakes. Check figures and sources before acting.
         </p>
       </div>
     </div>

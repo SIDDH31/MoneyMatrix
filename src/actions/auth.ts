@@ -2,8 +2,8 @@
 
 import type { z } from 'zod';
 import bcrypt from 'bcryptjs';
-import { loginSchema, registerSchema } from '@/lib/validations/auth';
-import { signIn } from '@/lib/auth';
+import { loginDestination, loginSchema, registerSchema } from '@/lib/validations/auth';
+import { signIn, signOut } from '@/lib/auth';
 import { AuthError } from 'next-auth';
 import { createAccount } from '@/lib/mongodb';
 
@@ -11,7 +11,11 @@ const unavailable = process.env.NODE_ENV === 'development'
   ? 'Cannot reach the account database. Run npm run db:start in a second terminal, then retry.'
   : 'The account service is temporarily unavailable. Please try again shortly.';
 
-export async function loginUser(values: z.infer<typeof loginSchema>, student = false) {
+export async function logoutUser() {
+  await signOut({ redirectTo: '/login' });
+}
+
+export async function loginUser(values: z.infer<typeof loginSchema>, student = false, callback?: string) {
   const validated = loginSchema.safeParse(values);
   if (!validated.success) return { error: 'Check your email and password.' };
 
@@ -20,7 +24,7 @@ export async function loginUser(values: z.infer<typeof loginSchema>, student = f
     await signIn('credentials', {
       email,
       password,
-      redirectTo: student ? '/onboarding?mode=student' : '/dashboard',
+      redirectTo: student ? '/onboarding?mode=student' : loginDestination(callback),
     });
   } catch (error) {
     // Next.js uses a thrown redirect for successful sign-in.

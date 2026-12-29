@@ -8,4 +8,3 @@ export * from './investments';
 export * from './loans';
 export * from './goal-planning';
 export * from './portfolio-analytics';
-export * from './health-score';

@@ -29,7 +29,6 @@ const STEPS = [
   { id: 'expenses', title: 'Expenses', description: 'Monthly spending breakdown' },
   { id: 'financial', title: 'Financial Position', description: 'Your current financial standing' },
   { id: 'goal', title: 'Initial Goal', description: 'Set your first financial target' },
-  { id: 'risk', title: 'Risk Profile', description: 'Understand your risk tolerance' },
 ];
 
 // Map step index to the form field paths that need validation
@@ -53,7 +52,6 @@ const STEP_FIELDS: Record<number, FieldPath<z.input<typeof onboardingSchema>>[]>
     'financialPosition.liabilities',
   ],
   4: ['initialGoal.goalName', 'initialGoal.targetAmount', 'initialGoal.currentAmount'],
-  5: ['riskQuiz.reactionToDrop', 'riskQuiz.timeHorizon', 'riskQuiz.primaryObjective'],
 };
 
 export function OnboardingWizard({ student = false }: { student?: boolean }) {
@@ -64,7 +62,7 @@ export function OnboardingWizard({ student = false }: { student?: boolean }) {
   const form = useForm<z.input<typeof onboardingSchema>, unknown, OnboardingData>({
     resolver: zodResolver(onboardingSchema),
     defaultValues: {
-      basicInfo: { age: 25, studentMode: student, occupation: student ? 'Student' : '' },
+      basicInfo: { age: '', studentMode: student, occupation: student ? 'Student' : '' },
       income: { monthlyIncome: 0, additionalIncome: 0, incomeType: student ? 'ALLOWANCE' : 'SALARY' },
       expenses: {
         housing: 0,
@@ -77,7 +75,6 @@ export function OnboardingWizard({ student = false }: { student?: boolean }) {
       },
       financialPosition: { bankBalance: 0, investments: 0, savings: 0, assets: 0, liabilities: 0 },
       initialGoal: { goalName: 'Emergency Fund', targetAmount: 100000, currentAmount: 0 },
-      riskQuiz: { reactionToDrop: 'do_nothing', timeHorizon: '3_to_7', primaryObjective: 'growth' },
     },
     mode: 'onChange',
   });
@@ -139,7 +136,7 @@ export function OnboardingWizard({ student = false }: { student?: boolean }) {
                     <FormItem>
                       <FormLabel>Age</FormLabel>
                       <FormControl>
-                        <Input type="number" step="1" placeholder="e.g. 22" {...field} />
+                        <Input type="number" min="18" max="100" step="1" placeholder="18 or older" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -372,7 +369,7 @@ export function OnboardingWizard({ student = false }: { student?: boolean }) {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Savings (₹)</FormLabel>
-                      <FormDescription>Fixed deposits, recurring deposits, etc.</FormDescription>
+                      <FormDescription>Accessible cash equivalents only. Exclude funds already counted in bank balances.</FormDescription>
                       <FormControl>
                         <Input type="number" step="0.01" placeholder="0" {...field} />
                       </FormControl>
@@ -470,115 +467,6 @@ export function OnboardingWizard({ student = false }: { student?: boolean }) {
               </div>
             )}
 
-            {/* STEP 5: RISK PROFILE */}
-            {currentStep === 5 && (
-              <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
-                <FormField
-                  control={form.control}
-                  name="riskQuiz.reactionToDrop"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        1. If your investment portfolio dropped 20% in a month, you would:
-                      </FormLabel>
-                      <Select
-                        items={{
-                          sell_all: 'Sell everything to avoid further loss',
-                          sell_some: 'Sell some of it to feel safer',
-                          do_nothing: 'Do nothing and wait for it to recover',
-                          buy_more: 'Buy more while it&apos;s cheap',
-                        }}
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select answer" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="sell_all">Sell everything to avoid further loss</SelectItem>
-                          <SelectItem value="sell_some">Sell some of it to feel safer</SelectItem>
-                          <SelectItem value="do_nothing">
-                            Do nothing and wait for it to recover
-                          </SelectItem>
-                          <SelectItem value="buy_more">Buy more while it&apos;s cheap</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="riskQuiz.timeHorizon"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        2. When will you need to withdraw a significant portion of your investments?
-                      </FormLabel>
-                      <Select
-                        items={{
-                          less_than_1: 'Less than 1 year',
-                          '1_to_3': '1 to 3 years',
-                          '3_to_7': '3 to 7 years',
-                          more_than_7: 'More than 7 years',
-                        }}
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select answer" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="less_than_1">Less than 1 year</SelectItem>
-                          <SelectItem value="1_to_3">1 to 3 years</SelectItem>
-                          <SelectItem value="3_to_7">3 to 7 years</SelectItem>
-                          <SelectItem value="more_than_7">More than 7 years</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="riskQuiz.primaryObjective"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>3. What is your primary investment objective?</FormLabel>
-                      <Select
-                        items={{
-                          capital_preservation: 'Preserve my money (low risk)',
-                          income: 'Generate steady income',
-                          growth: 'Grow wealth over time (moderate risk)',
-                          speculation: 'Maximize returns (high risk)',
-                        }}
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select answer" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="capital_preservation">
-                            Preserve my money (low risk)
-                          </SelectItem>
-                          <SelectItem value="income">Generate steady income</SelectItem>
-                          <SelectItem value="growth">Grow wealth over time (moderate risk)</SelectItem>
-                          <SelectItem value="speculation">Maximize returns (high risk)</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </FormItem>
-                  )}
-                />
-              </div>
-            )}
-
             {error && (
               <div role="alert" className="bg-destructive/15 text-destructive text-sm p-3 rounded-md">{error}</div>
             )}
@@ -596,7 +484,7 @@ export function OnboardingWizard({ student = false }: { student?: boolean }) {
 
               {currentStep < STEPS.length - 1 ? (
                 // Distinct keys stop React reusing this button as the submit button mid-click,
-                // which used to submit the form when moving from step 5 to step 6.
+                // which could otherwise skip the final review.
                 <Button key="next" type="button" onClick={nextStep}>
                   Next <ChevronRight className="ml-2 h-4 w-4" />
                 </Button>

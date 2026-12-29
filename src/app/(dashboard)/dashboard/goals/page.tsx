@@ -21,7 +21,7 @@ export default async function GoalsPage() {
   const [profile, goals, budgets] = await Promise.all([
     Profile.findOne({ userId }).lean(),
     FinancialGoal.find({ userId, status: { $ne: 'CANCELLED' } }).sort({ status: 1, priority: 1, createdAt: -1 }).lean(),
-    Budget.find({ userId, isActive: true }).lean(),
+    Budget.find({ userId, isActive: true, period: 'MONTHLY' }).lean(),
   ]);
 
   if (!profile) redirect('/onboarding');

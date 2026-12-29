@@ -39,7 +39,7 @@ export function GoalInvestmentPlanner({ goals }: GoalInvestmentPlannerProps) {
         <Card className="glass-card bg-card/70 backdrop-blur-md border-border/50">
           <CardHeader>
             <CardTitle>Goal-Based Investment Planner</CardTitle>
-            <CardDescription>See how different investment strategies help you reach your goals.</CardDescription>
+            <CardDescription>Illustrative annual rates with monthly compounding. New deposits start each month. Existing savings stay in cash.</CardDescription>
           </CardHeader>
           <CardContent className="text-center text-muted-foreground py-8">
             No active financial goals found. Create a goal to see investment scenarios.
@@ -58,7 +58,7 @@ export function GoalInvestmentPlanner({ goals }: GoalInvestmentPlannerProps) {
     ? new Date(selectedGoal.deadline as string | Date)
     : (() => {
         const d = new Date();
-        d.setMonth(d.getMonth() + DEFAULT_HORIZON_MONTHS);
+        d.setUTCMonth(d.getUTCMonth() + DEFAULT_HORIZON_MONTHS, 1);
         return d;
       })();
   const monthsRemaining = calculateMonthsRemaining(goalDeadlineDate);
@@ -81,7 +81,7 @@ export function GoalInvestmentPlanner({ goals }: GoalInvestmentPlannerProps) {
       <Card className="glass-card bg-card/70 backdrop-blur-md border-border/50">
         <CardHeader>
           <CardTitle>Goal-Based Investment Planner</CardTitle>
-          <CardDescription>See how different investment strategies help you reach your goals.</CardDescription>
+          <CardDescription>Illustrative annual rates with monthly compounding. New deposits start each month. Existing savings stay in cash.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           
@@ -116,6 +116,7 @@ export function GoalInvestmentPlanner({ goals }: GoalInvestmentPlannerProps) {
             </div>
           </div>
 
+          <p className="text-xs text-muted-foreground">These examples exclude tax, fees and inflation. Actual returns can be negative. <a className="underline" href="https://investor.sebi.gov.in/calculators/sip_calculator.html">SEBI SIP calculator</a></p>
           {monthsRemaining > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6">
               
@@ -125,10 +126,10 @@ export function GoalInvestmentPlanner({ goals }: GoalInvestmentPlannerProps) {
                   <Target className="w-4 h-4" />
                   <span className="font-medium text-sm">Cash Savings</span>
                 </div>
-                <p className="text-2xl font-bold">{formatCurrency(Math.round(zeroReturnReq), currency)}</p>
+                <p className="text-2xl font-bold">{formatCurrency(zeroReturnReq, currency)}</p>
                 <p className="text-xs text-muted-foreground">per month</p>
                 <div className="mt-auto pt-4 border-t border-dashed">
-                  <p className="text-xs text-muted-foreground">0% expected return</p>
+                  <p className="text-xs text-muted-foreground">0% assumed annual rate</p>
                 </div>
               </div>
 
@@ -136,12 +137,12 @@ export function GoalInvestmentPlanner({ goals }: GoalInvestmentPlannerProps) {
               <div className="p-4 border rounded-xl bg-card flex flex-col gap-2">
                 <div className="flex items-center gap-2 text-blue-500">
                   <ShieldAlert className="w-4 h-4" />
-                  <span className="font-medium text-sm">Conservative</span>
+                  <span className="font-medium text-sm">Scenario A</span>
                 </div>
-                <p className="text-2xl font-bold">{formatCurrency(Math.round(conservativeReq), currency)}</p>
+                <p className="text-2xl font-bold">{formatCurrency(conservativeReq, currency)}</p>
                 <p className="text-xs text-muted-foreground">per month</p>
                 <div className="mt-auto pt-4 border-t border-dashed">
-                  <p className="text-xs text-muted-foreground">6% expected return</p>
+                  <p className="text-xs text-muted-foreground">6% assumed annual rate</p>
                 </div>
               </div>
 
@@ -150,12 +151,12 @@ export function GoalInvestmentPlanner({ goals }: GoalInvestmentPlannerProps) {
                 <div className="absolute top-0 right-0 bg-primary text-primary-foreground text-[10px] px-2 py-1 rounded-bl-lg font-medium">Example</div>
                 <div className="flex items-center gap-2 text-primary">
                   <TrendingUp className="w-4 h-4" />
-                  <span className="font-medium text-sm">Moderate</span>
+                  <span className="font-medium text-sm">Scenario B</span>
                 </div>
-                <p className="text-2xl font-bold text-primary">{formatCurrency(Math.round(moderateReq), currency)}</p>
+                <p className="text-2xl font-bold text-primary">{formatCurrency(moderateReq, currency)}</p>
                 <p className="text-xs text-muted-foreground">per month</p>
                 <div className="mt-auto pt-4 border-t border-dashed border-primary/20">
-                  <p className="text-xs text-muted-foreground">10% expected return</p>
+                  <p className="text-xs text-muted-foreground">10% assumed annual rate</p>
                 </div>
               </div>
 
@@ -163,19 +164,19 @@ export function GoalInvestmentPlanner({ goals }: GoalInvestmentPlannerProps) {
               <div className="p-4 border rounded-xl bg-card flex flex-col gap-2">
                 <div className="flex items-center gap-2 text-rose-500">
                   <Zap className="w-4 h-4" />
-                  <span className="font-medium text-sm">Aggressive</span>
+                  <span className="font-medium text-sm">Scenario C</span>
                 </div>
-                <p className="text-2xl font-bold">{formatCurrency(Math.round(aggressiveReq), currency)}</p>
+                <p className="text-2xl font-bold">{formatCurrency(aggressiveReq, currency)}</p>
                 <p className="text-xs text-muted-foreground">per month</p>
                 <div className="mt-auto pt-4 border-t border-dashed">
-                  <p className="text-xs text-muted-foreground">14% expected return</p>
+                  <p className="text-xs text-muted-foreground">14% assumed annual rate</p>
                 </div>
               </div>
 
             </div>
           ) : (
             <div className="p-4 text-center text-destructive bg-destructive/10 rounded-lg">
-              This goal&apos;s target date has already passed. Please update the goal timeline to see investment scenarios.
+              This goal is due this month or earlier. Remaining amount today is {formatCurrency(selectedGoal.targetAmount - selectedGoal.currentAmount, currency)}.
             </div>
           )}
 

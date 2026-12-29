@@ -5,7 +5,7 @@ export const basicInfoSchema = z.object({
   age: z.coerce
     .number<string | number>()
     .int('Age must be a whole number')
-    .min(16, 'You must be at least 16 years old')
+    .min(18, 'You must be at least 18 years old')
     .max(100, 'Please enter a valid age'),
   studentMode: z.boolean().default(false),
   occupation: z.string().trim().max(60).min(2, 'Occupation is required (at least 2 characters)'),
@@ -55,16 +55,6 @@ export const initialGoalSchema = z.object({
     .default(0),
 });
 
-// Step 6: Risk Quiz
-export const riskQuizSchema = z.object({
-  // Q1: What would you do if your investment dropped 20% in a month?
-  reactionToDrop: z.enum(['sell_all', 'sell_some', 'do_nothing', 'buy_more']),
-  // Q2: When do you need this money?
-  timeHorizon: z.enum(['less_than_1', '1_to_3', '3_to_7', 'more_than_7']),
-  // Q3: Primary objective?
-  primaryObjective: z.enum(['capital_preservation', 'income', 'growth', 'speculation']),
-});
-
 // Combined schema for the entire wizard
 export const onboardingSchema = z.object({
   basicInfo: basicInfoSchema,
@@ -72,7 +62,6 @@ export const onboardingSchema = z.object({
   expenses: expensesSchema,
   financialPosition: financialPositionSchema,
   initialGoal: initialGoalSchema.optional(),
-  riskQuiz: riskQuizSchema,
 });
 
 export type OnboardingData = z.infer<typeof onboardingSchema>;

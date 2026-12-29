@@ -23,6 +23,7 @@ export function RegisterForm({student=false}:{student?:boolean}) {
   const form = useForm<z.infer<typeof registerSchema>>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
+      adult: false,
       name: '',
       email: '',
       password: '',
@@ -34,13 +35,16 @@ export function RegisterForm({student=false}:{student?:boolean}) {
     setSuccess('');
     
     startTransition(async () => {
-      await registerUser(values).then((data) => {
+      try {
+        const data = await registerUser(values);
         if (data.error) setError(data.error);
         if (data.success) {
           setSuccess(data.success);
           router.push(student?'/login?mode=student':'/login');
         }
-      });
+      } catch {
+        setError('Could not confirm registration. Check your connection and try logging in.');
+      }
     });
   };
 
@@ -49,7 +53,7 @@ export function RegisterForm({student=false}:{student?:boolean}) {
       <CardHeader className="space-y-2 text-center">
         <CardTitle className="text-2xl font-bold tracking-tight">Create an account</CardTitle>
         <CardDescription>
-          Start your financial journey with MoneyMatrix
+          MoneyMatrix is for adults aged 18 and over.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -127,6 +131,9 @@ export function RegisterForm({student=false}:{student?:boolean}) {
               </div>
             )}
 
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" {...form.register('adult')} required className="mt-1" /> I confirm I am 18 or older.
+            </label>
             <Button type="submit" className="w-full" disabled={isPending}>
               {isPending ? 'Creating account...' : 'Sign Up'}
             </Button>
